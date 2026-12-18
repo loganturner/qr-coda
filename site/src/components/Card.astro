@@ -45,7 +45,7 @@ const Tag = link ? 'a' : 'div';
   .nameplate {
     display: block; position: relative; z-index: 2; color: inherit; text-decoration: none;
     padding: 12px 12px 14px; border-radius: 6px 6px 0 0;
-    box-shadow: 0 1px 1px #0002, 0 2px 6px #0001;
+    box-shadow: 0 1px 1px #0002, 0 2px 6px #0001; transition: box-shadow .2s;
   }
   .art { aspect-ratio: 16 / 9; border-radius: 3px; overflow: hidden;
     box-shadow: inset 0 0 0 1px hsl(var(--h) 30% 40% / .15); }
@@ -65,17 +65,20 @@ const Tag = link ? 'a' : 'div';
     transition: opacity .25s .2s;
   }
 
+  /* Folded state: the flap hangs ~86 degrees back (95% of a right angle), shaded and transparent.
+     Unfolding swings it flat while its shading lifts; folding reverses that, then fades it out. */
   .flap {
     position: absolute; z-index: 3; left: 0; right: 0; top: 100%;
     transform-origin: top center; transform-style: preserve-3d;
-    transform: rotateX(-70deg); opacity: 0; visibility: hidden;
-    transition: transform .45s cubic-bezier(.3, .7, .3, 1), opacity .15s .3s, visibility 0s .45s;
+    transform: rotateX(-85.5deg); opacity: 0; visibility: hidden;
+    transition: transform .5s cubic-bezier(.4, 0, .2, 1), opacity .12s .45s, visibility 0s .57s;
   }
   .front, .back { backface-visibility: hidden; border-radius: 0 0 6px 6px; }
-  .front { padding: 10px; position: relative; box-shadow: 0 6px 14px #0003; }
-  /* Shading that lifts as the flap comes flat. */
-  .front::after { content: ''; position: absolute; inset: 0; border-radius: inherit;
-    background: linear-gradient(#0000, #0003); opacity: 1; transition: opacity .55s; pointer-events: none; }
+  /* Negative spread keeps the shadow from spilling up onto the nameplate, so no seam shows. */
+  .front { padding: 10px; position: relative; box-shadow: 0 10px 14px -6px #0003, 0 2px 3px -1px #0002; }
+  .front::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(hsl(var(--h) 30% 15% / .28), hsl(var(--h) 30% 15% / .5));
+    opacity: 1; transition: opacity .5s cubic-bezier(.4, 0, .2, 1); }
   .back { position: absolute; inset: 0; transform: rotateX(180deg); filter: brightness(.92); }
   .qr { background: #fffdf8; padding: 4px; border-radius: 2px; }
   .qr :global(svg) { display: block; width: 100%; height: auto; }
@@ -90,14 +93,16 @@ const Tag = link ? 'a' : 'div';
   .meta dt { font-variant: small-caps; letter-spacing: .04em; color: #8d8579; }
   .meta dd { margin: 0; }
 
-  .tile[data-open] .flap { transform: rotateX(0); opacity: 1; visibility: visible; transition: transform .5s cubic-bezier(.3, .7, .3, 1), opacity .1s; }
+  .tile[data-open] .flap { transform: rotateX(0); opacity: 1; visibility: visible; transition: transform .5s cubic-bezier(.4, 0, .2, 1), opacity .08s; }
   .tile[data-open] .front::after { opacity: 0; }
   .tile[data-open] .nameplate::after { opacity: 0; transition-delay: 0s; }
+  .tile[data-open] .nameplate { box-shadow: 0 -1px 2px #0001; }
   .tile[data-open] .unfold { transform: rotate(180deg); }
   @media (hover: hover) {
-    .tile:hover .flap { transform: rotateX(0); opacity: 1; visibility: visible; transition: transform .5s cubic-bezier(.3, .7, .3, 1), opacity .1s; }
+    .tile:hover .flap { transform: rotateX(0); opacity: 1; visibility: visible; transition: transform .5s cubic-bezier(.4, 0, .2, 1), opacity .08s; }
     .tile:hover .front::after { opacity: 0; }
     .tile:hover .nameplate::after { opacity: 0; transition-delay: 0s; }
+    .tile:hover .nameplate { box-shadow: 0 -1px 2px #0001; }
     .unfold { display: none; }
   }
   /* Detail page: card lies open in the page flow; credits are shown beside it instead. */
