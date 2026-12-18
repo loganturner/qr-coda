@@ -1,0 +1,153 @@
+// Codec 01 reference encoder, decoder check and renderer (QR Coda format v1, SPEC.md sections 1, 2 and 6a).
+//   node codec01.js song.json out/prefix     writes prefix.head, prefix.digits, prefix.player.js and prints a JSON report
+//   node codec01.js song.json --pcm out.f32  renders the song with the real player text (float32 mono, 44.1 kHz)
+// song.json: {meta:{title,artist,deck,card}, C, T, runs:[[rows,ticks,samplesPerTick,perRowChange]] (stored in units of 1/256 sample), loop:[on,startRow],
+//   gain, tune (cents), flags:{w32,interp,vib,glide,arps}, waves:[[digits]], voices:[[wave,decay,arp1,arp2]],
+//   drums:[[5 digits]], roles:[0-4 per channel], programs:null|[GM per voice], score:[[cells per row] per channel]}
+'use strict';
+const fs = require('fs');
+
+// ---- the coder's fixed parameters (part of codec 01)
+const P = {lr: .01, lim: 3, ad: 1.1, w0: .2, eps: .005};
+
+// ---- tailored player (format v1): this song's settings written in as literals; the song stream still carries
+// the same settings for players that do not run the page. 
+function makePlayer(J) {
+  const num = x => String(+(+x).toPrecision(6)).replace(/^0\./, '.').replace(/^-0\./, '-.');
+  const F = J.flags, nv = J.voices.length, ton = J.waves.length > 0, dr = J.drums.length > 0, N = F.w32 ? 32 : 16;
+  let Q = 8; while (Q < 8 * nv) Q *= 2;
+  const runs = J.runs.map(([n, k, d, e]) => [n, k, d / 256, e / 256]);
+  const one = runs.length == 1 && !runs[0][3];
+  // length and loop start, by the same accumulation the renderer uses
+  let E = 0, Ls = 0, t = 0;
+  for (const [n, k, d0, e] of runs) for (let i = 0, d = d0; i < n; i++, d += e, t++) { if (t == J.loop[1]) Ls = E | 0; for (let z = k; z--;) E += d }
+  const len = (E | 0) + 9;
+  const vs = J.voices.map(v => '' + v[0] + v[1] + (F.arps ? v[2].toString(36) + v[3].toString(36) : '')).join(''), st = F.arps ? 4 : 2;
+  const wv = F.interp ? `(r=w[(x=P%1*${N})|0])+(w[x+1&${N - 1}]-r)*(x%1)` : `w[P%1*${N}|0]`;
+  const wave = `(P+=F,${wv})`, drum = `G*((Xs^=Xs<<13,Xs^=Xs>>>17,Xs^=Xs<<5,r=(Xs>>>0)/2**31-1)-(L+=(r-L)*H))+(J&&J*Math.sin(T*Math.sqrt(i-I)))`;
+  const pit = `s${F.glide ? '+f' : ''}${F.arps ? '+a[(h-k-1)%3]' : ''}${F.vib ? '+(t-o>1&&.22*Math.sin(i/919))' : ''}-50`;
+  const setD = `I=i;L=0;[G,H,K,J,T]=[..."${J.drums.map(d => d.join('')).join('')}"].slice(s*5-500);H=2**-H;[G,J]=[G,J].map(x=>x>0&&2**(x/2-3.5));T*=.0952;K=K*6+2`;
+  const setV = `w=[..."${vs}"].slice((c>>10)*${st});K=.3*2**w[1];${F.arps ? 'a=[0,...w.slice(2,4).map(x=>parseInt(x,36))];' : ''}w=W[w[0]]`;
+  const f0 = 440 * 2 ** (J.tune / 1200) / 44100, gain = J.gain / 1024;
+  const dec = `S=[];for(q=0;q<${J.C};q++)for(S[q]=e=[],l=[],o=w=A=0,u=S[q-1]||e,t=0;t<${J.T};e[t++]=y)if(g=t-o,X=[e.slice(-16),[l.slice(-3),g],[l.slice(-6),g],l.slice(-16),[e[t-256],e[t-128]],[u[t],l.slice(-1)],[g,w,t&15],e.slice(-24),[l.slice(-8),g],[u[t],u[t-1],u[t+1]],[q,t>>6],[u[t],g],[l.slice(-1),g],[e[t-64],e[t-65]]],y=0,B(X,0,e[t-1]>0?.1:.2)){for(y=1;y<128;)y+=y+B(X,y,.3);l.push(y-=128);w=g;o=t;if(y>1){for(X[0]=A,A=1;A<${Q};)A+=A+B(X,-A,.5);y+=(A-=${Q})*128}}`;
+  const ren = (one ? '' : `R=[];[${runs.map(r => '[' + r.map(x => num(x)).slice(0, r[3] ? 4 : 3) + ']')}].map(([n,k,d,e])=>{for(;n--;${runs.some(r => r[3]) ? 'd+=e||0' : ''})R.push([k,d])});`) +
+    (ton ? `W=${JSON.stringify(J.waves.map(w => w.join('')).join())}.split(",").map(w=>[...w].map(x=>x/4.5-1));` : '') +
+    `Z=new AudioBuffer({length:${len},sampleRate:44100});b=Z.getChannelData(0);S.map(e=>{E=o=${F.glide ? 'f=' : ''}0;${dr ? 'Xs=2463534242;' : ''}${one ? `h=${runs[0][1]};d=${num(runs[0][2])};` : ''}let i=0,s=0,P=0,V=0,w,${F.arps ? 'a=[0],' : ''}${dr ? 'I,L,T,G,H,J,' : ''}x,K,F,n,r;e.map((c,t)=>{${one ? '' : '[h,d]=R[t];'}if(n=c&127){${F.glide ? 'f=n<100&s>1&s<100&t-o<3&(n-s)**2<9?s-n:0;' : ''}s==n||(o=t);s=n;V=${num(gain)}*2**(-(c>>7&7)/2);${ton && dr ? `if(s>99){${setD}}else{${setV}}` : `if(s>1){${dr ? setD : setV}}`}K=Math.exp(-K/44100)}for(k=h;k--;${F.glide ? 'f-=Math.sign(f)' : ''}){${ton ? `F=2**((${pit})/12)*${f0.toPrecision(6).replace(/^0/, '')};` : ''}n=(E+=d)-i|0;if(s<2|V<1e-4)i+=n;else for(;n--;V*=K)b[i++]+=V*${ton && dr ? `(s>99?${drum}:${wave})` : ton ? wave : `(${drum})`}}})})`;
+  const m = J.meta || {}, q = x => (x || '').replace(/[<&"\\]/g, '');
+  const ms = m.title || m.artist ? `try{navigator.mediaSession.metadata=new MediaMetadata(${JSON.stringify(Object.assign({}, m.title ? {title: m.title} : {}, m.artist ? {artist: m.artist} : {}))})}catch(e){}` : '';
+  const lp = J.loop[0] ? num(Ls / 44100) : -1;
+  const page = `g=_=>{x&&x.close();x=new AudioContext;q=x.createBufferSource();q.buffer=Z;${J.loop[0] ? `q.loop=1;${Ls ? `q.loopStart=${lp};` : ''}` : ''}q.connect(x.destination);q.start()};` +
+    `x=0;(navigator.audioSession||{}).type="playback";${ms}N.style.zoom=4;N.innerHTML="${m.title ? `<small>${q(m.title)}</small><br>` : ''}<button onclick=x?x.state==\\"running\\"?x.suspend():x.resume():g()>Play/Pause</button> <button onclick=g()>Restart</button>"`;
+  const head = 'M={};v=0;r=1;p=+D.slice(4,9);' + dec + ';';
+  const text = head + ren + ';' + page;
+  if ([...text].some(c => c.charCodeAt(0) > 127 || c.charCodeAt(0) < 32)) throw Error('player text must be printable ASCII');
+  return {text, head, ren};
+}
+
+
+// ---- loader: plain JS in the URI head. Reads the player-stream offset from the header, decodes the player text, runs it.
+const LOADER = n => (`M={};s="";v=z=0;r=1;D=N.innerText;p=+D.slice(9,14);B=(c,j,u)=>{d=0;c=c.map((a,i)=>(a=M[[i,j,a]]??={p:.5,n:0},i=M[[i,u,a.n]]??={p:${P.w0}},d+=(x=Math.log(a.p/(1-a.p)))*i.p,[a,i,x]));` +
+ `for(;r<1e5;r*=10)v=v*10+ +D[p++];h=1/(1+Math.exp(-d));k=~~((r-2)*h)+1;b=v<k;b?r=k:(v-=k,r-=k);for([a,i,x]of c)i.p+=(b-h)*x*${P.lr},a.p+=(b*${+(1 - 2 * P.eps).toFixed(4)}+${P.eps}-a.p)/(a.n+${P.ad}),a.n+=a.n<${P.lim};return b};` +
+ `for(;z++<${n};s+=String.fromCharCode(j-128))for(j=1;j<128;)j+=j+B([1,2,3,0].map(i=>i&&s.slice(-i)),j);eval(s)`).replace(/0\./g, '.');
+const esc = t => t.replace(/[^A-Za-z0-9\-._~:\/?@!$&()*+,;=']/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
+const HEAD = n => "data:text/html,%3Cbody/onload='" + esc(LOADER(n)) + "'id=N%3E";     // n = player text length
+
+// ---- arithmetic encoder mirroring B (BigInt digits), with the rounding guard from SPEC section 9
+function Coder() {
+  const M = new Map(); let r = 1, low = 0n, nd = 0, cost = 0, near = 1;
+  const get = (k, f) => { let v = M.get(k); if (!v) M.set(k, v = f()); return v };
+  const m = +(1 - 2 * P.eps).toFixed(4);
+  this.E = (c, j, u, bit) => {
+    let dd = 0; c = c.map((a, i) => { a = get('' + [i, j, a], () => ({p: .5, n: 0})); const w = get('' + [i, u, a.n], () => ({p: P.w0})), x = Math.log(a.p / (1 - a.p)); dd += x * w.p; return [a, w, x] });
+    for (; r < 1e5; r *= 10) { low *= 10n; nd++ }
+    const h = 1 / (1 + Math.exp(-dd)), y = (r - 2) * h, k = ~~y + 1, b = !!bit;
+    if (dd !== 0) near = Math.min(near, Math.abs(y - Math.round(y)));
+    if (b) { cost -= Math.log2(k / r); r = k } else { cost -= Math.log2(1 - k / r); low += BigInt(k); r -= k }
+    for (const [a, i, x] of c) { i.p += (b - h) * x * P.lr; a.p += (b * m + P.eps - a.p) / (a.n + P.ad); a.n += a.n < P.lim }
+    return b ? 1 : 0;
+  };
+  this.finish = () => { for (let z = 10n ** 6n; z >= 1n; z /= 10n) { const v = (low + z - 1n) / z * z; if (v < low + BigInt(Math.floor(r))) return {digits: v.toString().padStart(nd, '0'), bits: cost, near} } };
+}
+
+// run a JS text with every free name it assigns kept in `env`
+const scoped = env => new Proxy(env, {has: (t, k) => !(k in globalThis) || k in t, get: (t, k) => k === Symbol.unscopables ? undefined : t[k]});
+class AB { constructor(o) { this.a = new Float32Array(o.length) } getChannelData() { return this.a } }
+const stubs = () => ({N: {innerText: '', style: {}}, AudioBuffer: AB, MediaMetadata: undefined});
+
+// field values in the order the player reads them; [value, width]
+function fields(J) {
+  const f = [], push = (v, w) => { if (!(Number.isInteger(v) && v >= 0 && v < 2 ** w)) throw Error(`field out of range: ${v} in ${w} bits`); f.push([v, w]) };
+  const str = s => { s = s || ''; if (!/^[\x20-\x7e]{0,63}$/.test(s)) throw Error('metadata must be printable ASCII, 63 characters at most'); push(s.length, 6); for (const ch of s) push(ch.charCodeAt(0), 7) };
+  const m = J.meta || {}, has = [m.title, m.artist, m.deck != null, m.card != null];
+  push(has.reduce((a, x) => a * 2 + (x ? 1 : 0), 0), 4); if (has[0]) str(m.title); if (has[1]) str(m.artist); if (has[2]) push(m.deck, 10); if (has[3]) push(m.card, 10);
+  push(J.C - 1, 5); push(J.T, 16); push(J.runs.length, 8);
+  for (const [n, k, d, e] of J.runs) { push(n, 16); push(k, 5); push(d, 20); push((e + 2 ** 16) % 2 ** 16, 16) }
+  push(J.loop[0] ? 1 : 0, 1); push(J.loop[1], 16); push(J.gain, 10); push((J.tune + 4096) % 4096, 12);
+  const F = J.flags; push((F.w32 ? 16 : 0) + (F.interp ? 8 : 0) + (F.vib ? 4 : 0) + (F.glide ? 2 : 0) + (F.arps ? 1 : 0), 5);
+  push(J.waves.length, 4); for (const w of J.waves) { if (w.length != (F.w32 ? 32 : 16)) throw Error('wave length'); for (const x of w) push(x, 4) }
+  push(J.voices.length, 5); for (const v of J.voices) { push(v[0], 4); push(v[1], 4); if (F.arps) { push(v[2], 6); push(v[3], 6) } }
+  push(J.drums.length, 5); for (const d of J.drums) for (const x of d) push(x, 4);
+  if (J.roles.length != J.C) throw Error('one role per channel'); for (const x of J.roles) push(x, 3);
+  push(J.programs ? 1 : 0, 1); if (J.programs) for (const x of J.programs) push(x, 7);
+  return f;
+}
+
+// fixed-point fields from a song in float units (what the front ends produce)
+function normalize(J) {
+  J = Object.assign({meta: {}, loop: [1, 0], roles: null, programs: null, flags: {}}, J);
+  J.C = J.score.length; J.T = J.score[0].length;
+  J.runs = J.runs.map(([n, k, d, e]) => [n, k, Math.round(d * 256), Math.round((e || 0) * 256)]);
+  J.gain = Math.min(1023, Math.max(1, Math.round(J.gain * 1024)));
+  J.tune = Math.round(J.tune); J.roles = J.roles || J.score.map(() => 0);
+  if (J.runs.reduce((a, r) => a + r[0], 0) != J.T) throw Error('runs must cover every row');
+  return J;
+}
+
+// settings field reader context: (width, prefix), mixer key .6 (SPEC 6a)
+function encode(J0) {
+  const J = normalize(J0), G = J.score; let Q = 8; while (Q < 8 * J.voices.length) Q *= 2;
+  const nb = Math.log2(Q), depth = j => 31 - Math.clz32(j);
+  const fl = fields(J), pl = makePlayer(J);
+  // settings stream (metadata first)
+  const cf = new Coder();
+  for (const [v, w] of fl) for (let y = 1, i = w - 1; i >= 0; i--) { const b = Math.floor(v / 2 ** i) % 2; cf.E([w], y, .6, b); y = y * 2 + b }
+  const set = cf.finish();
+  // score stream: run the player's decoding part with B answering from the song
+  const cs = new Coder(), env = stubs(); env.D = '0'.repeat(14);
+  env.B = (c, j, u) => { const y = G[env.q][env.t], n = y & 127, at = y >> 7; return cs.E(c, j, u, j === 0 ? +(y > 0) : j > 0 ? n >> (6 - depth(j)) & 1 : at >> (nb - 1 - depth(-j)) & 1) };
+  new Function('c_', 'with(c_){' + pl.head + '}')(scoped(env));
+  const score = cs.finish();
+  // player stream: 7 bits a character, order-3 contexts
+  const ct = new Coder(); let s = '';
+  for (const ch of pl.text) { const y = ch.charCodeAt(0); for (let j = 1, i = 6; i >= 0; i--) { const b = y >> i & 1; ct.E([1, 2, 3, 0].map(i => i && s.slice(-i)), j, undefined, b); j = j * 2 + b } s += ch }
+  const player = ct.finish();
+  const S = 14 + set.digits.length, O = S + score.digits.length; if (O > 99999) throw Error('streams too long');
+  const D = '1' + '01' + '0' + String(S).padStart(5, '0') + String(O).padStart(5, '0') + set.digits + score.digits + player.digits;
+  const head = HEAD(pl.text.length), bits = 20 + 8 * head.length + 18 + Math.floor(D.length / 3) * 10 + [0, 4, 7][D.length % 3];
+  return {J, D, pl, fl, bits, limit: 23648, spare_bytes: +((23648 - bits) / 8).toFixed(1), head: head.length, headText: head, settings_bytes: +(set.bits / 8).toFixed(1), score_bytes: +(score.bits / 8).toFixed(1),
+          player_bytes: +(player.bits / 8).toFixed(1), guard: Math.min(set.near, score.near, player.near), env};
+}
+
+// decode the digits with the real loader and player, as a browser would, and the settings stream with the loader's
+// own B, then compare everything with the input
+function verify(D, J, pl, fl) {
+  const env = stubs(); env.N.innerText = D; const ctx = scoped(env);
+  const text = new Function('c_', 'with(c_){' + LOADER(pl.text.length).replace('eval(s)', 'return s') + '}')(ctx);
+  if (text !== pl.text) return false;
+  new Function('c_', 'with(c_){' + pl.head + '}')(ctx);
+  if (!(env.S.length == J.C && env.S.every((a, q) => a.every((v, t) => v === J.score[q][t])))) return false;
+  env.M = {}; env.v = 0; env.r = 1; env.p = 14; const rd = new Function('c_', 'with(c_){for(y=1;y<2**w;)y+=y+B([w],y,.6);return y-2**w}');
+  return fl.every(([v, w]) => (env.w = w, rd(ctx)) === v);     // names inside with() resolve to env, so pass w there
+}
+
+function render(r) { return new Function('S', 'AudioBuffer', 'var R,W,Z,b,E,o,f,h,d,k,Xs;' + r.pl.ren + ';return b')(r.env.S, AB) }
+
+module.exports = {LOADER, HEAD, encode, verify, normalize, render, makePlayer, fields};
+
+if (require.main === module) {
+  const J = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+  if (process.argv[3] == '--pcm') { const r = encode(J); fs.writeFileSync(process.argv[4], Buffer.from(render(r).buffer)); process.exit() }
+  const r = encode(J), out = {bits: r.bits, limit: r.limit, spare_bytes: r.spare_bytes, head: r.head, player: r.player_bytes, settings: r.settings_bytes, score: r.score_bytes, song: +(r.settings_bytes + r.score_bytes).toFixed(1), digits: r.D.length, guard: +r.guard.toExponential(2), verified: null};
+  if (process.argv[3]) { out.verified = verify(r.D, r.J, r.pl, r.fl); fs.writeFileSync(process.argv[3] + '.player.js', r.pl.text); fs.writeFileSync(process.argv[3] + '.head', r.headText); fs.writeFileSync(process.argv[3] + '.digits', r.D) }
+  console.log(JSON.stringify(out));
+}

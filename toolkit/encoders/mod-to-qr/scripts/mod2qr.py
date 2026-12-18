@@ -16,6 +16,7 @@ PRESETS = {  # how much a note of each role is worth when there is not room for 
     'rhythm': dict(drums=1.8, bass=1.8, lead=1.0, harmony=.7, echo=.4),
     'lush': dict(drums=.7, bass=1.1, lead=1.2, harmony=1.6, echo=1.0)}
 LIMIT = 23648; SR = 44100
+CODEC = next((c for c in (os.path.join(HERE, 'codec01.js'), os.path.join(HERE, '..', '..', '..', 'codec01', 'codec01.js')) if os.path.exists(c)), None)     # QR Coda format v1; --legacy keeps the old container
 
 
 def sh(cmd, **k):
@@ -85,15 +86,36 @@ class Job:
         return dict(S=[[int(v) for v in r] for r in score], T=S.T, N=S.N, waves=S.waves, voices=[[int(v[0]), int(v[1]), int(v[2][0]), int(v[2][1])] for v in S.voices] or [[0, 0, 0, 0]], drums=S.drums, length=j.len, interp=j.interp,
                     runs=[[int(n), int(k), float(d), float(e)] for n, k, d, e in j.runs], vib=bool(S.vib), glide=bool(S.glide), arps=bool(S.arps), gain=float(j.gain), f0=analyze.REF * 2 ** (S.tune / 12) / SR, loop=c.get('loop', True), title=c.get('title'), labels=c.get('labels'))
 
-    def enc(j, score, *a, raw=False):
+    def roles(j, score):
+        """Format role per channel (0 other, 1 drum, 2 bass, 3 lead, 4 pad) from the optimizer's note roles."""
+        R = getattr(j, 'R', None); out = []
+        for q in range(score.shape[0]):
+            r = [x for x in R[q][score[q] > 1]] if R is not None and R.shape == score.shape else []
+            out.append({'drums': 1, 'bass': 2, 'lead': 3, 'harmony': 4}.get(max(set(r), key=r.count) if r else '', 0))
+        return out
+
+    def song01(j, score, roles):
+        """The song in codec 01 form (QR Coda format v1): see toolkit/codec01/codec01.js."""
+        d = j.json(score); c = j.cfg
+        return dict(meta={k: v for k, v in (('title', c.get('title')), ('artist', c.get('artist'))) if v}, score=d['S'], runs=d['runs'], loop=[0 if c.get('loop') is False else 1, 0],
+                    gain=d['gain'], tune=1200 * np.log2(d['f0'] * SR / 440), flags=dict(w32=d['N'] == 32, interp=d['interp'], vib=d['vib'], glide=d['glide'], arps=d['arps']),
+                    waves=d['waves'], voices=d['voices'], drums=d['drums'], roles=roles, programs=None)
+
+    def enc(j, score, *a, raw=False, roles=None):
         if not raw and (score > 1).any():
-            S0 = j.S; j.S, sc = prune(j, score)
-            try: return j.enc(sc, *a, raw=True)
+            S0 = j.S; ro = j.roles(score); keep = [q for q in range(score.shape[0]) if (score[q] > 1).any()]; j.S, sc = prune(j, score)
+            try: return j.enc(sc, *a, raw=True, roles=[ro[q] for q in keep])
             finally: j.S = S0
-        p = os.path.join(j.tmp, 'j%d.json' % os.getpid()); json.dump(j.json(score), open(p, 'w')); return json.loads(sh(['node', '--max-old-space-size=6000', HERE + '/encode.js', p, *a]).stdout)
+        p = os.path.join(j.tmp, 'j%d.json' % os.getpid())
+        if j.cfg.get('legacy'): json.dump(j.json(score), open(p, 'w')); return json.loads(sh(['node', '--max-old-space-size=6000', HERE + '/encode.js', p, *a]).stdout)
+        if not CODEC: raise SystemExit('codec01.js not found; copy toolkit/codec01/codec01.js next to this script, or use --legacy')
+        json.dump(j.song01(score, roles or [0] * score.shape[0]), open(p, 'w')); r = json.loads(sh(['node', '--max-old-space-size=6000', CODEC, p, *a]).stdout); r['music'] = r['song']; return r
 
     def pcm(j, score):
-        p = os.path.join(j.tmp, 'p.json'); json.dump(j.json(score), open(p, 'w')); sh(['node', HERE + '/encode.js', p, '--pcm', p + '.f32']); return np.fromfile(p + '.f32', 'f4')
+        p = os.path.join(j.tmp, 'p.json')
+        if j.cfg.get('legacy'): json.dump(j.json(score), open(p, 'w')); sh(['node', HERE + '/encode.js', p, '--pcm', p + '.f32'])
+        else: json.dump(j.song01(score, [0] * score.shape[0]), open(p, 'w')); sh(['node', CODEC, p, '--pcm', p + '.f32'])
+        return np.fromfile(p + '.f32', 'f4')
 
     def r24(j, x):
         from scipy.signal import resample_poly
@@ -283,7 +305,7 @@ def build(a, cfg, tmp):
     t0 = time.time(); j = enrich(Job(a.song, cfg, tmp), a.song, tmp); warm = None
     if a.warm: z = np.load(a.warm); warm = z['score']
     make(j, a.seconds, warm, a.rounds); pre = a.out; os.makedirs(os.path.dirname(os.path.abspath(pre)), exist_ok=True); r = qr(j, pre); sc, _, st = j.fit; mp3(j, sc, pre + '-preview.mp3'); np.savez_compressed(pre + '.state.npz', score=sc)
-    rep = dict(song=os.path.basename(a.song), preset=cfg.get('preset', 'balanced'), seconds=round(float(j.time[-1]), 1), notes_kept=int(st[2]), notes_total=int(st[3]), **r, loudness_off=loud(j, sc), thin_spots=j.thin, channels=coverage(j, sc), build_seconds=round(time.time() - t0))
+    r.pop('song', None); rep = dict(song=os.path.basename(a.song), preset=cfg.get('preset', 'balanced'), seconds=round(float(j.time[-1]), 1), notes_kept=int(st[2]), notes_total=int(st[3]), **r, loudness_off=loud(j, sc), thin_spots=j.thin, channels=coverage(j, sc), build_seconds=round(time.time() - t0))
     if j.ref is not None: rep['similarity'] = round(similarity(j.ref, j.r24(j.pcm(sc))), 3); rep['similarity_all_notes'] = round(similarity(j.ref, j.r24(j.pcm(j.S.score))), 3)
     roles = {}
     for q in range(j.S.C):
@@ -301,6 +323,7 @@ def compare(a, cfg, tmp):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument('cmd', choices=['inspect', 'build', 'compare']); p.add_argument('song'); p.add_argument('-o', '--out', default='out/song'); p.add_argument('--config'); p.add_argument('--preset', choices=list(PRESETS)); p.add_argument('--presets', default='balanced,melody,rhythm,lush')
-    p.add_argument('--seconds', type=float, default=60); p.add_argument('--rounds', type=int, default=1); p.add_argument('--warm'); a = p.parse_args(); cfg = json.load(open(a.config)) if a.config else {}
+    p.add_argument('--seconds', type=float, default=60); p.add_argument('--rounds', type=int, default=1); p.add_argument('--warm'); p.add_argument('--legacy', action='store_true'); a = p.parse_args(); cfg = json.load(open(a.config)) if a.config else {}
+    if a.legacy: cfg['legacy'] = True
     if a.preset: cfg['preset'] = a.preset
     with tempfile.TemporaryDirectory() as t: globals()[a.cmd](a, cfg, t)

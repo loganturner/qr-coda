@@ -68,4 +68,4 @@ Also say plainly what was lost: share of notes kept, and any instruments that we
 - Panning, filters, portamento longer than a small slide, and FM instruments are not reproduced. Output is mono.
 - `inspect` warns when OpenMPT disagrees about the length. That usually means the file holds several tunes; use `start` and `end` to pick one.
 
-If you need to change the encoder, player or optimizer, read `references/how-it-works.md` first. The encoder and the decoder share one model, and a change to only one of them breaks every code.
+Output follows the QR Coda format v1 (codec 01, `toolkit/codec01/` in the qr-coda repository); `--legacy` writes the older single-stream container that `references/how-it-works.md` describes. If you need to change the encoder, player or optimizer, read `references/how-it-works.md` first. The encoder and the decoder share one model, and a change to only one of them breaks every code.
