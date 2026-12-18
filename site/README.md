@@ -1,7 +1,6 @@
 # QR Coda community site
 
-Static gallery of community QR music codes (deliverable 4). Proposal and decisions:
-https://claude.ai/artifact/DbZJ5rr6bwMFbE5HBsEAom
+Static gallery of community QR music codes (deliverable 4). Proposal and decisions: [PROPOSAL.md](PROPOSAL.md)
 
 Status: local prototype. Not hosted anywhere yet.
 

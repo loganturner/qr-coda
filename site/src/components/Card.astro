@@ -68,7 +68,7 @@ const Tag = link ? 'a' : 'div';
   /* Folded state: the flap hangs ~86 degrees back (95% of a right angle), shaded and transparent.
      Unfolding swings it flat while its shading lifts; folding reverses that, then fades it out. */
   .flap {
-    position: absolute; z-index: 3; left: 0; right: 0; top: 100%;
+    position: absolute; z-index: 1; left: 0; right: 0; top: 100%;
     transform-origin: top center; transform-style: preserve-3d;
     transform: rotateX(-85.5deg); opacity: 0; visibility: hidden;
     transition: transform .5s cubic-bezier(.4, 0, .2, 1), opacity .12s .45s, visibility 0s .57s;
