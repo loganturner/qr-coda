@@ -2,7 +2,7 @@
 
 Measures what SPEC section 4 guarantees cost in compressed player bytes.
 
-    python3 dump.py ../../encoders/mod-to-qr/scripts ../../test-songs/katamari.xm kat.json
+    python3 dump.py ../../encoders/mod-to-qr/scripts ../../nonfree/test-songs/katamari.xm kat.json
     TEXTONLY=1 OUT=kat node enc2.js kat.json            # player as built: 1,040 B
     # all.json = kat.json with arps, vib, glide, interp set true
     TEXTONLY=1 OUT=all node enc2.js all.json            # every feature: 1,082 B

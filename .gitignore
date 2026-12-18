@@ -8,8 +8,6 @@ nonfree/
 
 # Legacy non-free paths, ignored until their owning threads move them into a
 # `nonfree/` directory. Remove each line once its file has moved.
-toolkit/test-songs/
-toolkit/research/katamari/*.npz
 
 # ---------------------------------------------------------------------------
 # Build output and caches

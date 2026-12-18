@@ -9,8 +9,8 @@ Keeping every note is the top priority; when a song can't fit, the encoder says 
   as `mod-to-qr.skill` to install it. `SKILL.md` is the usage guide, `references/how-it-works.md`
   the internals.
 - `research/katamari/`: measurement kit for the hardest test song (fit every note in one code).
-  `python3 measure.py ../../encoders/mod-to-qr ../../test-songs/katamari.xm [--exact]`
-- `test-songs/`: input files for testing. Keep large or third-party collections out of git.
+  `python3 measure.py ../../encoders/mod-to-qr ../../nonfree/test-songs/katamari.xm [--exact]`
+- `nonfree/` (gitignored): third-party songs in `nonfree/test-songs/` and anything derived from them, such as `nonfree/katamari-score.npz`. Supply your own copies; nothing in a fresh clone depends on them.
 
 ## Current output
 
