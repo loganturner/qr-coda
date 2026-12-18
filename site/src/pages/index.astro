@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro';
+import Card from '../components/Card.astro';
+import { visibleEntries } from '../lib/entries';
+const entries = (await visibleEntries()).sort((a, b) => a.data.title.localeCompare(b.data.title));
+---
+<Base title="QR Coda community codes">
+  <p class="lead">Each card is one QR code holding a whole song and its player. Hover or tap a card to unfold its code, or open it to play it here.</p>
+  <section class="grid">
+    {entries.map((e) => <Card id={e.id} data={e.data} />)}
+  </section>
+</Base>
+<style>
+  .lead { max-width: 60ch; color: #7a7266; font-family: var(--serif); font-size: 1.05rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 280px)); gap: 36px 28px; align-items: start; }
+</style>

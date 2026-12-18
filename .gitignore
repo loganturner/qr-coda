@@ -1,0 +1,36 @@
+# ---------------------------------------------------------------------------
+# Non-free material (see "Non-free material" in README.md)
+# Any directory named `nonfree/`, at any depth, is never committed.
+# Put third-party songs, and anything derived from them (scores, renders,
+# QR payloads, previews, cover art), in the nearest `<area>/nonfree/`.
+# ---------------------------------------------------------------------------
+nonfree/
+
+# Legacy non-free paths, ignored until their owning threads move them into a
+# `nonfree/` directory. Remove each line once its file has moved.
+toolkit/test-songs/
+toolkit/research/katamari/*.npz
+site/src/content/entries/katamari.json
+site/src/content/entries/elysium.json
+
+# ---------------------------------------------------------------------------
+# Build output and caches
+# ---------------------------------------------------------------------------
+out/
+dist/
+node_modules/
+.astro/
+__pycache__/
+*.pyc
+*.state.npz
+*.o
+
+# ---------------------------------------------------------------------------
+# Local and editor files
+# ---------------------------------------------------------------------------
+.DS_Store
+.env
+.env.*
+.vscode/
+.idea/
+*.swp

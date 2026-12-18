@@ -1,0 +1,17 @@
+{
+  "title": "Step sequencer",
+  "original": {
+    "title": "QR synth",
+    "composer": "Logan",
+    "license": "own-work"
+  },
+  "arranger": "Logan",
+  "rights_statement": true,
+  "kind": "applet",
+  "tags": [
+    "applet",
+    "interactive",
+    "synth"
+  ],
+  "payload": "data:text/html,%3Cscript%3Enew%20Response(new%20Blob(%5BUint8Array.from(atob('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'),c=%3Ec.charCodeAt())%5D).stream().pipeThrough(new%20DecompressionStream('deflate-raw'))).text().then(t=%3E%7Bdocument.write(t);document.close()%7D)%3C/script%3E"
+}

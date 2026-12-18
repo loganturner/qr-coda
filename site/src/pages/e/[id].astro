@@ -1,0 +1,122 @@
+---
+import Base from '../../layouts/Base.astro';
+import Card from '../../components/Card.astro';
+import { visibleEntries } from '../../lib/entries';
+import { qrFor, cardId, hues } from '../../lib/qr';
+
+export async function getStaticPaths() {
+  return (await visibleEntries()).map((e) => ({ params: { id: e.id }, props: { entry: e } }));
+}
+const { entry } = Astro.props;
+const d = entry.data;
+const qr = await qrFor(d.payload);
+const [h1, h2] = hues(cardId(d.payload));
+const playOrigin = import.meta.env.PUBLIC_PLAY_ORIGIN || '';
+const svgUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(qr.svg);
+---
+<Base title={`${d.title} · QR Coda`}>
+  <div class="layout">
+    <div>
+      <Card id={entry.id} data={d} link={false} open />
+      <div class="actions">
+        <button id="play" type="button">▶ Play here</button>
+        <button id="stop" type="button" hidden>■ Stop</button>
+        <button id="show" type="button">Show to scan</button>
+        <button id="copy" type="button">Copy code text</button>
+        <a class="btn" download={`${entry.id}.svg`} href={svgUrl}>SVG</a>
+        <a class="btn" download={`${entry.id}.png`} href={qr.pngDataUrl}>PNG</a>
+      </div>
+    </div>
+    <div class="stage">
+      <p class="hint">The code runs in an isolated player with no network access, just as it would on a phone after scanning.</p>
+      <div id="frame-slot"></div>
+    </div>
+    <dl class="credits">
+      <dt>Original</dt><dd>{d.original.source_url ? <a href={d.original.source_url}>{d.original.title}</a> : d.original.title} by {d.original.composer}</dd>
+      <dt>License</dt><dd>{d.original.license}</dd>
+      <dt>Arranged by</dt><dd>{d.arranger}</dd>
+      {d.encoder && <><dt>Encoder</dt><dd>{d.encoder.name} {d.encoder.version}</dd></>}
+      {d.notes_kept != null && <><dt>Notes kept</dt><dd>{Math.round(d.notes_kept * 100)}%</dd></>}
+      <dt>Format</dt><dd>{d.format ?? 'not yet versioned'}</dd>
+    </dl>
+  </div>
+
+  <div id="scan" hidden><div set:html={qr.svg} /><p>Tap to close</p></div>
+
+  <script is:inline id="entry" type="application/json" set:html={JSON.stringify({
+    title: d.title, artist: d.original.composer, payload: d.payload, playOrigin, hues: [h1, h2],
+  }).replace(/</g, '\\u003c')} />
+</Base>
+
+<script>
+  const E = JSON.parse(document.getElementById('entry')!.textContent!);
+  const slot = document.getElementById('frame-slot')!;
+  const playBtn = document.getElementById('play')!, stopBtn = document.getElementById('stop')!;
+  const playUrl = (E.playOrigin || location.origin) + '/play/index.html';
+
+  // Placeholder artwork for the lock screen, drawn from the same hues as the nameplate.
+  function artwork(): string {
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d')!;
+    const grad = g.createConicGradient(Math.PI / 4, 256, 256);
+    grad.addColorStop(0, `hsl(${E.hues[0]} 70% 55%)`);
+    grad.addColorStop(.5, `hsl(${E.hues[1]} 70% 45%)`);
+    grad.addColorStop(1, `hsl(${E.hues[0]} 70% 55%)`);
+    g.fillStyle = grad; g.fillRect(0, 0, 512, 512);
+    return c.toDataURL('image/png');
+  }
+
+  function play() {
+    stop();
+    const f = document.createElement('iframe');
+    f.src = playUrl;
+    f.title = E.title;
+    f.allow = 'autoplay';
+    f.addEventListener('load', () => f.contentWindow!.postMessage({ type: 'qr-coda:load', payload: E.payload }, playUrl));
+    slot.append(f);
+    playBtn.hidden = true; stopBtn.hidden = false;
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: E.title, artist: E.artist, album: 'QR Coda',
+        artwork: [{ src: artwork(), sizes: '512x512', type: 'image/png' }],
+      });
+      // Applets have no common pause API yet, so pause unloads the player and play reloads it.
+      navigator.mediaSession.setActionHandler('pause', stop);
+      navigator.mediaSession.setActionHandler('play', play);
+      navigator.mediaSession.playbackState = 'playing';
+    }
+  }
+  function stop() {
+    slot.replaceChildren();
+    playBtn.hidden = false; stopBtn.hidden = true;
+    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+  }
+  playBtn.addEventListener('click', play);
+  stopBtn.addEventListener('click', stop);
+
+  const scan = document.getElementById('scan')!;
+  document.getElementById('show')!.addEventListener('click', () => { scan.hidden = false; scan.requestFullscreen?.().catch(() => {}); });
+  scan.addEventListener('click', () => { scan.hidden = true; if (document.fullscreenElement) document.exitFullscreen(); });
+
+  const copyBtn = document.getElementById('copy')!;
+  copyBtn.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(E.payload);
+    copyBtn.textContent = 'Copied'; setTimeout(() => (copyBtn.textContent = 'Copy code text'), 1500);
+  });
+</script>
+
+<style>
+  .layout { display: grid; grid-template-columns: 300px 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; position: relative; z-index: 6; align-items: center; }
+  .stage :global(iframe) { width: 100%; max-width: 480px; height: 640px; border: 0; border-radius: 6px; background: #111; box-shadow: 0 2px 10px #0003; }
+  .hint { color: #8d8579; margin-top: 0; }
+  .credits { grid-column: 1 / -1; display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
+  .credits dt { color: #8d8579; font-variant: small-caps; letter-spacing: .04em; }
+  .credits dd { margin: 0; }
+  #scan { position: fixed; inset: 0; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10; }
+  #scan[hidden] { display: none; }
+  #scan > div { width: min(96vw, 96vh); }
+  #scan :global(svg) { width: 100%; height: auto; display: block; }
+  #scan p { color: #666; }
+</style>

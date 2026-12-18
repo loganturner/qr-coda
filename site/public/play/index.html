@@ -1,0 +1,36 @@
+<!doctype html>
+<!--
+  Sandboxed player host. Serve this from its own origin in production (PUBLIC_PLAY_ORIGIN), so
+  submitted code never runs alongside the site. The CSP below is inherited by the srcdoc iframe,
+  so a code can make sound and draw, but cannot fetch, send beacons, load remote files or open
+  windows. A code that plays here therefore works offline.
+  'unsafe-eval' is needed because mod-to-qr payloads eval their decoder.
+-->
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: data:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; worker-src blob: data:; frame-src 'self' blob: data:">
+<meta name="referrer" content="no-referrer">
+<style>html,body{margin:0;height:100%;background:#111}iframe{border:0;width:100%;height:100%}</style>
+<body>
+<script>
+  // Decode a data: URI into a document string. Only HTML payloads are supported for now.
+  function decode(uri) {
+    const comma = uri.indexOf(',');
+    const head = uri.slice(5, comma), body = uri.slice(comma + 1);
+    if (!/^text\/html/i.test(head)) throw new Error('Not an HTML payload: ' + head);
+    if (/;base64$/i.test(head)) {
+      const bin = atob(body);
+      return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+    }
+    return decodeURIComponent(body);
+  }
+  addEventListener('message', (ev) => {
+    if (ev.source !== parent || !ev.data || ev.data.type !== 'qr-coda:load') return;
+    const f = document.createElement('iframe');
+    // allow-scripts without allow-same-origin: the code gets an opaque origin, no storage
+    // shared with anyone, no top navigation, no popups, no forms.
+    f.sandbox = 'allow-scripts';
+    f.allow = 'autoplay';
+    f.srcdoc = decode(ev.data.payload);
+    document.body.replaceChildren(f);
+  });
+</script>
