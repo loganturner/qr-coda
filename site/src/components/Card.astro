@@ -18,7 +18,6 @@ const Tag = link ? 'a' : 'div';
       <div class="art" set:html={coverArt(cid)} aria-hidden="true" />
       <h2>{data.title}</h2>
     </Tag>
-    <div class="lip" aria-hidden="true"></div>
     <div class="flap">
       <div class="front paper"><div class="qr" set:html={qr.svg} /></div>
       <div class="back paper" aria-hidden="true"></div>
@@ -58,18 +57,19 @@ const Tag = link ? 'a' : 'div';
     text-shadow: 0 1px 0 #fff9, 0 -1px 0 hsl(var(--h) 30% 20% / .15);
   }
 
-  /* The folded edge: a sliver of the card's underside with a crease shadow. */
-  .lip {
-    position: relative; z-index: 1; height: 7px; margin: 0 3px; border-radius: 0 0 5px 5px;
-    background: linear-gradient(hsl(var(--h) 25% 55% / .55), hsl(var(--h) 35% 85%));
-    box-shadow: 0 3px 5px #0003; transition: opacity .2s .25s;
+  /* The folded edge: the card's bottom curves slightly away from the viewer, shown as a soft
+     gradient inside the nameplate rather than a separate strip. */
+  .nameplate::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 16px; pointer-events: none;
+    background: linear-gradient(hsl(var(--h) 30% 30% / 0), hsl(var(--h) 30% 30% / .16));
+    transition: opacity .25s .2s;
   }
 
   .flap {
-    position: absolute; z-index: 3; left: 0; right: 0; top: calc(100% - 7px);
+    position: absolute; z-index: 3; left: 0; right: 0; top: 100%;
     transform-origin: top center; transform-style: preserve-3d;
-    transform: rotateX(-92deg); visibility: hidden;
-    transition: transform .55s cubic-bezier(.3, .7, .3, 1), visibility 0s .55s;
+    transform: rotateX(-70deg); opacity: 0; visibility: hidden;
+    transition: transform .45s cubic-bezier(.3, .7, .3, 1), opacity .15s .3s, visibility 0s .45s;
   }
   .front, .back { backface-visibility: hidden; border-radius: 0 0 6px 6px; }
   .front { padding: 10px; position: relative; box-shadow: 0 6px 14px #0003; }
@@ -90,20 +90,20 @@ const Tag = link ? 'a' : 'div';
   .meta dt { font-variant: small-caps; letter-spacing: .04em; color: #8d8579; }
   .meta dd { margin: 0; }
 
-  .tile[data-open] .flap { transform: rotateX(0); visibility: visible; transition: transform .55s cubic-bezier(.3, .7, .3, 1); }
+  .tile[data-open] .flap { transform: rotateX(0); opacity: 1; visibility: visible; transition: transform .5s cubic-bezier(.3, .7, .3, 1), opacity .1s; }
   .tile[data-open] .front::after { opacity: 0; }
-  .tile[data-open] .lip { opacity: 0; transition-delay: 0s; }
+  .tile[data-open] .nameplate::after { opacity: 0; transition-delay: 0s; }
   .tile[data-open] .unfold { transform: rotate(180deg); }
   @media (hover: hover) {
-    .tile:hover .flap { transform: rotateX(0); visibility: visible; transition: transform .55s cubic-bezier(.3, .7, .3, 1); }
+    .tile:hover .flap { transform: rotateX(0); opacity: 1; visibility: visible; transition: transform .5s cubic-bezier(.3, .7, .3, 1), opacity .1s; }
     .tile:hover .front::after { opacity: 0; }
-    .tile:hover .lip { opacity: 0; transition-delay: 0s; }
+    .tile:hover .nameplate::after { opacity: 0; transition-delay: 0s; }
     .unfold { display: none; }
   }
   /* Detail page: card lies open in the page flow; credits are shown beside it instead. */
-  .flat .flap { position: relative; top: -7px; }
+  .flat .flap { position: relative; top: 0; }
   .flat .meta, .flat .unfold { display: none; }
-  @media (prefers-reduced-motion: reduce) { .flap, .front::after, .lip { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { .flap, .front::after, .nameplate::after { transition: none !important; } }
 </style>
 
 <script>
