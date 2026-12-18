@@ -16,7 +16,7 @@ npm run build    # production build in dist/, drafts left out
 
 ## How it works
 
-- **Entries** are JSON files in `src/content/entries/`, one per code, checked against the schema
+- **Entries** are JSON files in `src/content/entries/` (and `nonfree/entries/`, below), one per code, checked against the schema
   in `src/content.config.ts` at build time. `payload` is the exact text in the QR code and stays
   opaque, so the site does not depend on the data format yet.
 - **Gallery tiles** (`src/components/Card.astro`) look like the top of a printed card; the QR
@@ -29,8 +29,9 @@ npm run build    # production build in dist/, drafts left out
   Content Security Policy is inherited, so the code can play sound and draw but cannot make
   network requests (tested: fetch is refused, origin is opaque). The host page sets Media Session
   metadata (title, artist, placeholder artwork).
-- **Drafts** (`"draft": true`) show in dev only. Elysium and Katamari are drafts until the
-  licensing policy is decided.
+- **Non-free entries** live in `nonfree/entries/`, which Git ignores. They and any entry marked
+  `"draft": true` show in `npm run dev` only, never in a production build. Elysium and Katamari
+  are kept there because they arrange third-party music.
 
 ## Before going public
 

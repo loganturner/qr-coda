@@ -10,8 +10,6 @@ nonfree/
 # `nonfree/` directory. Remove each line once its file has moved.
 toolkit/test-songs/
 toolkit/research/katamari/*.npz
-site/src/content/entries/katamari.json
-site/src/content/entries/elysium.json
 
 # ---------------------------------------------------------------------------
 # Build output and caches
