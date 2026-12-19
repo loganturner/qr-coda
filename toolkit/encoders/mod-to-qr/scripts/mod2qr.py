@@ -179,6 +179,7 @@ class Job:
             np.savetxt(f, [S.dur / SR], fmt='%.5f')
             for a, fm in ((S.score, '%d'), (start, '%d'), (W, '%.3f'), (Pn, '%d')): np.savetxt(f, a, fmt=fm)
         r = sh([j.exe, i, o, str(target), str(sec), str(seed)]); j.log = r.stderr
+        if r.stdout.startswith('0.0 '): r = sh([j.exe, i, o, str(target), str(max(20, sec * 3)), str(seed + 100)]); j.log = r.stderr     # time-bounded search: one longer retry before giving up
         if r.stdout.startswith('0.0 '): raise SystemExit('could not reach the size target; lower max_voices, unpin something or shorten the song')
         return np.loadtxt(o, int, ndmin=2), [float(x) for x in r.stdout.split()]
 
