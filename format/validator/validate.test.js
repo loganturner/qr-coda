@@ -93,3 +93,10 @@ test('Unicode names round-trip', async () => {
   assert.equal(r.ok, true, JSON.stringify(r.codes[0].errors));
   assert.equal(r.codes[0].info.title, 'Åse’s Death ♪'); assert.equal(r.codes[0].info.artist, 'Dvořák (test, CC0)');
 });
+
+test('Bagatelle 0.2 fields: per-voice vibrato, programs per channel, drum keys', async () => {
+  const u = readFileSync(new URL('./fixtures/features-0.2.uri', import.meta.url), 'utf8').trim();
+  const n = +/z\+\+%3C(\d+)/.exec(u)[1];
+  const r = await validate(u, { runPlayer: makeRunner(n) });
+  assert.equal(r.ok, true, JSON.stringify(r.codes[0].errors)); assert.equal(r.codes[0].info.pcm, 'matches reference');
+});
