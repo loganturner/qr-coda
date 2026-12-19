@@ -1,4 +1,4 @@
-// Experimental C port of format/ref/decode.js: package draft 0.7 header and metadata, Bagatelle 0.1 settings and score.
+// Experimental C port of format/ref/decode.js: package draft 0.7 header and metadata, Bagatelle 0.2 settings and score.
 // Purpose: check that a non-JS decoder can match the reference bit for bit, and measure its state.
 // Contexts are kept as 64-bit FNV-1a hashes of the JavaScript array-to-string key (SPEC 6a), not as strings.
 // Usage: dec <file holding a code>   prints the score cells, one per line (channel-major), and stats on stderr.
@@ -60,9 +60,11 @@ int main(int argc,char**argv){
   for(long i=0;i<nr;i++){ R[i][0]=f(16);R[i][1]=f(5);R[i][2]=f(20); long e=f(16); R[i][3]=e>=32768?e-65536:e; rows+=R[i][0]; }
   long lp=f(1), lrow=f(16), gain=f(10); f(12);
   long fl=f(5); int N=(fl&16)?32:16; long nw=f(4), wmax=0; for(long i=0;i<nw*N;i++){ long x=f(4); if(x>wmax) wmax=x; }
-  long nv=f(5), vbad=0; for(long i=0;i<nv;i++){ long wv=f(4), dc=f(4); if(wv>=nw||dc>9) vbad=1; if(fl&1){ if(f(6)>35) vbad=1; if(f(6)>35) vbad=1; } }
+  long nv=f(5), vbad=0; for(long i=0;i<nv;i++){ long wv=f(4), dc=f(4); if(wv>=nw||dc>9) vbad=1; if(fl&1){ if(f(6)>35) vbad=1; if(f(6)>35) vbad=1; } if(fl&4){ if(f(4)>9) vbad=1; } }   /* vibrato depth: Bagatelle 0.2 */
   long nd=f(5), dmax=0; for(long i=0;i<nd*5;i++){ long x=f(4); if(x>dmax) dmax=x; }
-  for(long q=0;q<C;q++) f(3); if(f(1)) for(long i=0;i<nv;i++) f(7);
+  for(long q=0;q<C;q++) f(3);
+  long pm=f(2); if(pm==1) for(long i=0;i<nv;i++) f(7); else if(pm==2) for(long q=0;q<C;q++) f(7);   /* programs mode (0.2) */
+  if(f(1)) for(long i=0;i<nd;i++) f(7);   /* GM drum keys (0.2) */
   ext();
   // ranges, checked before the score is decoded (same order and rules as format/ref/decode.js checkSettings)
   int bad=0;
@@ -70,7 +72,7 @@ int main(int argc,char**argv){
   for(long i=0;i<nr&&!bad;i++){ long n=R[i][0]; double fst=R[i][2]/256.0, lst=(R[i][2]+(n-1)*R[i][3])/256.0; if(n && (fmin(fst,lst)<1||fmax(fst,lst)>=4096)) bad=1; }
   if(!bad){ double E=0; for(long i=0;i<nr;i++){ double d=R[i][2]/256.0; for(long j=0;j<R[i][0];j++,d+=R[i][3]/256.0) for(long z=R[i][1];z--;) E+=d; } if(floor(E)+9>33554432.0) bad=1; }
   if(lp? lrow>=T : lrow!=0) bad=1;
-  if(nw>10||wmax>9||nv>16||vbad||nd>28||dmax>9||gain<1) bad=1;
+  if(nw>10||wmax>9||nv>16||vbad||nd>28||dmax>9||gain<1||pm==3) bad=1;
   if(bad) fail("settings out of range");
   size_t setEntries=HN; memset(H,0,HC*sizeof(Ent)); HN=0;
   int Q=8; while(Q<8*nv) Q*=2;

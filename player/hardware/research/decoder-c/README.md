@@ -1,7 +1,7 @@
 # Bagatelle decoder in C (experiment)
 
 A C port of `format/ref/decode.js`: the package header and metadata (SPEC draft 0.7) and the
-Bagatelle 0.1 settings and score streams (`format/bagatelle/BAGATELLE.md`). It checks that a non-JS
+Bagatelle 0.2 settings and score streams (`format/bagatelle/BAGATELLE.md`). It checks that a non-JS
 decoder can match the reference exactly, and measures how much state it needs. See `../../PROPOSAL.md`
 and `../min-platform.md`.
 
@@ -30,3 +30,6 @@ Like the reference, it stops with exit code 2 the moment a card breaks a rule:
 Contexts are stored as 64-bit FNV-1a hashes of their JavaScript array-to-string keys, in an
 open-addressing table of 2^21 slots. That is twice the cap, so a probe always finds a free slot.
 The key strings are built with snprintf, which is slow; a device build would hash the key parts directly.
+
+Bagatelle 0.2 (2026-12-19) added vibrato depth per voice, a programs mode and GM drum keys.
+`features-0.2` uses all of them, and the port matches the reference on it.
