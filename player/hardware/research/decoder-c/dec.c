@@ -11,13 +11,24 @@
 #include <time.h>
 typedef struct { uint64_t k; double p; uint8_t n, used; } Ent;
 static Ent *H; static size_t HN, HC; static const char *D; static size_t DL;
+// SPEC 9a caps: at most 2^20 entries (contexts plus mixer weights) per stream, 2^20 decisions per payload.
+#ifndef MAX_ENTRIES
+#define MAX_ENTRIES 1048576
+#endif
+#ifndef MAX_DECISIONS
+#define MAX_DECISIONS 1048576
+#endif
+static unsigned long decisions;
+static void fail(const char *why){ fprintf(stderr,"rejected: %s (SPEC 9a)\n",why); exit(2); }
 static uint64_t fnv(const char *s, size_t n){ uint64_t h=1469598103934665603ULL; for(size_t i=0;i<n;i++){h^=(uint8_t)s[i]; h*=1099511628211ULL;} return h?h:1; }
 static Ent *get(const char *s, size_t n, double p0){ uint64_t k=fnv(s,n); size_t i=k&(HC-1);
-  while(H[i].used){ if(H[i].k==k) return &H[i]; i=(i+1)&(HC-1);} H[i].used=1;H[i].k=k;H[i].p=p0;H[i].n=0;HN++; return &H[i]; }
+  while(H[i].used){ if(H[i].k==k) return &H[i]; i=(i+1)&(HC-1);} if(HN>=MAX_ENTRIES) fail("too many contexts in a stream"); H[i].used=1;H[i].k=k;H[i].p=p0;H[i].n=0;HN++; return &H[i]; }
 typedef struct { double v,r; size_t p; } St;
 #define MAXC 16
 // a context value is pre-rendered as text (JS array-to-string)
 static int B(St *st, char ctx[][512], int nc, long j, const char *u){
+  if(++decisions>MAX_DECISIONS) fail("too many binary decisions");
+  if(st->p>DL+6) fail("stream ran past the end of the digits");
   Ent *a[MAXC], *w[MAXC]; double x[MAXC], d=0; char key[600];
   for(int i=0;i<nc;i++){ int n=snprintf(key,600,"%d,%ld,%s",i,j,ctx[i]); a[i]=get(key,n,0.5);
     n=snprintf(key,600,"%d,%s,%d",i,u,a[i]->n); w[i]=get(key,n,0.2); x[i]=log(a[i]->p/(1-a[i]->p)); d+=x[i]*w[i]->p; }
@@ -33,7 +44,7 @@ static char *cat(char *o, const long *v, const char *def, int n, int *first){ fo
 int main(int argc,char**argv){
   FILE *fp=fopen(argv[1],"rb"); static char buf[20000]; size_t n=fread(buf,1,sizeof buf-1,fp); buf[n]=0;
   char *m=strstr(buf,"'id=N%3E"); D=m+8; DL=0; while(D[DL]>='0'&&D[DL]<='9') DL++;
-  HC=1<<21; H=calloc(HC,sizeof(Ent)); clock_t t0=clock();
+  HC=1<<21;   /* twice MAX_ENTRIES, so a probe always finds a free slot */ H=calloc(HC,sizeof(Ent)); clock_t t0=clock();
   int S=atoi((char[]){D[4],D[5],D[6],D[7],D[8],0});
   S0=(St){0,1,14};
   long has=f(4); if(has&8){long L=f(6); while(L--) f(7);} if(has&4){long L=f(6); while(L--) f(7);} if(has&2) f(10); if(has&1) f(10);
