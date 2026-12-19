@@ -34,3 +34,7 @@ Regenerate with `python3 gen.py <out-dir>` (needs `qrcode` and `pillow`, and `no
 | 11-position-introloop | 9 with loopStart = 2 s (intro, then loop) | 827 |
 
 The test song plays C D E F G A B C, one note per second, so the heard position is easy to read.
+
+## Round 2b result (Logan, 2026-12-19)
+
+2b (SVG with width/height 512) and 2c (+ crispEdges) both show crisp art and look the same. Sized SVG art costs +235 B over test 1 (vs +256 B for canvas PNG); crispEdges is not needed for axis-aligned shapes.
