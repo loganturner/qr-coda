@@ -38,3 +38,20 @@ The test song plays C D E F G A B C, one note per second, so the heard position 
 ## Round 2b result (Logan, 2026-12-19)
 
 2b (SVG with width/height 512) and 2c (+ crispEdges) both show crisp art and look the same. Sized SVG art costs +235 B over test 1 (vs +256 B for canvas PNG); crispEdges is not needed for axis-aligned shapes.
+
+## Round 2 results (Logan, 2026-12-19)
+
+- 8: same as 4 (time stops at 0:08, no scrubbing). Changing the setup order doesn't matter.
+- 9: the display only takes the re-sent position when Control Center is reopened or on pause.
+- 10: no skip buttons appear; only pause reliably snaps the display.
+- 11: test bug. `loopStart` without `loopEnd` loops the whole buffer (Web Audio ignores it while loopEnd is 0), so the audio looped 0-8 s while the display assumed 2-8 s.
+- Conclusion: iOS doesn't offer scrubbing or skip buttons for a Web Audio-only session, and shows position updates only when the display is reopened.
+
+## Round 3 (`gen3.py`, `sheet3.png`): hybrids, intro loop 0:02-0:08
+
+| Test | Change | JS bytes |
+|---|---|---|
+| 12-stream-hybrid | Web Audio routed into an audio element through a MediaStream; own position and seek handlers | 923 |
+| 13-elem-introloop | audio element from WAV; on `ended`, jump back to 0:02 | 578 |
+| 14-elem-introloop-sync | 13 + own seekto handler; position re-sent after each seek and loop | 742 |
+| 15-webaudio-introloop-fixed | test 11 with `loopEnd` set | 839 |
