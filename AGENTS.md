@@ -21,6 +21,14 @@ Each area is worked on by its own agent session, often at the same time in this 
 - Each area's README holds its setup, status and conventions. Keep it current when you change
   how the area works.
 
+## Languages
+
+- Write code in JavaScript/TypeScript, or in a language compiled to WebAssembly. Most of our
+  tooling will eventually run in a web browser.
+- Normal exceptions: an irreplaceable library with no JS/WASM equivalent, bare-metal performance
+  needs, or work whose point is to target a native platform. Keep such code behind a small
+  interface (files in, files out) so it can be ported or swapped later.
+
 ## Non-free material (the repository is public)
 
 - Third-party songs, and everything derived from them (scores, QR payloads, renders, previews,
