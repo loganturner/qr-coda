@@ -93,7 +93,7 @@ Pages MUST feature-detect these and work without them.
 | `navigator.audioSession.type = "playback"` | Play with the iPhone ringer switch on silent | Safari and iOS 16.4+, Firefox 165+, not Chrome |
 | Media Session metadata (`MediaMetadata`) | Title, artist and cover art in Control Center and on the lock screen | Works on iOS with Web Audio playback (section 3.5) |
 | Media Session position state | Elapsed time and length | Shown on iOS but goes stale; not recommended (section 3.5) |
-| An HTML audio element playing a WAV made in the page | Scrubbing and skip buttons on iOS | Works, but cannot loop to a loop point without a gap; not used in v1 (section 3.5) |
+| `HTMLAudioElement`, `Blob`, `URL.createObjectURL` | Element playback of a WAV made in the page: scrubbing and skip buttons on iOS | Universal; only for songs with no mid-song loop point (section 3.5) |
 | Canvas, `requestAnimationFrame` | Applets only | Universal |
 
 ### 3.4 Forbidden
@@ -109,8 +109,12 @@ Logan tested probe pages on an iPhone; the pages and results are in `tests/media
 
 - Players SHOULD set `navigator.mediaSession.metadata` with the title and artist from section 5 when present. With Web Audio playback this shows the text and art and keeps the system play/pause button. Cost: about 60 B of code plus the strings.
 - Cover art, when a player draws it, SHOULD be an SVG `data:` URL with explicit `width` and `height` (512). Without them iOS draws it small and blurs it. About 50 B of code plus the art's own path data; a canvas PNG works too but costs about 20 B more.
-- With Web Audio only, iOS offers no scrubbing and no skip buttons, and `setPositionState` updates only show when the panel is reopened or the song paused. Players SHOULD NOT spend bytes on position state in v1.
-- An HTML audio element playing a rendered WAV gets native scrubbing and skip buttons (about 130 B more), but it can't loop back to a loop point. Jumping back on `ended` leaves about 0.5 s of silence, and the display is wrong on alternate loops. v1 players keep Web Audio, which loops seamlessly with `loopStart` and `loopEnd`. Scrubbing is left to the app.
+- With Web Audio only, iOS offers no scrubbing and no skip buttons, and `setPositionState` updates only show when the panel is reopened or the song paused. Players SHOULD NOT spend bytes on position state.
+- Players MAY play through either output, chosen per card by the encoder:
+  - **Web Audio** (`AudioBufferSourceNode`): seamless loops, including a loop back to a mid-song loop point. No scrubbing on iOS. Players MUST use it when the song's loop point is after 0, as most game music has.
+  - **Element** (an HTML audio element playing a 16-bit mono WAV of the rendered buffer, from a blob URL): native scrubbing and skip buttons on iOS, for about 130 B more code. It can only loop the whole song. iOS's time display can lag after a seek until pause, which is cosmetic. Players SHOULD use it for songs that end or loop from the start, where scrubbing matters more than a seamless loop.
+  - Both play the same rendered samples (section 4). The WAV only rounds them to 16 bits. Which output a card uses is a property of its player, not of the payload, so other players (app, jukebox) ignore it.
+- Jumping back to a loop point on the element's `ended` event leaves about 0.5 s of silence and confuses the iOS display, so players MUST NOT do that.
 - Web Audio note: `loopStart` has no effect unless `loopEnd` is also set (non-zero). Players that honor the song's loop point MUST set both.
 
 ## 4. Guarantees every codec keeps
