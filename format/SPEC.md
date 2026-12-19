@@ -209,7 +209,7 @@ The card ID is the lowercase hex SHA-256 of the payload digits, header included.
 - `vectors/`: codes with the expected decoded song hash and rendered PCM hash. A decoder conforms if it reproduces every song hash. A renderer conforms if it reproduces the PCM hash, or matches within the validator's tolerance when it intentionally renders better.
 - Encoders MUST use IEEE 754 doubles and SHOULD guard against engine differences: if any coding decision `(r - 2) x h` lands within 1e-9 of an integer, change something harmless and re-encode.
 - The reference decoder runs on V8, JavaScriptCore and SpiderMonkey. Measured on 2026-12-18: full Katamari encoded to identical digits on V8 and JavaScriptCore.
-- `validate` checks a text against sections 1 to 5 and 7: prefix, header, decodable song, metadata, and the forbidden-API list (static check of the player text).
+- `validate` checks a text against sections 1 to 7 and 9a: prefix, header, bit budget, decodable streams within the 9a caps, metadata, settings, player-versus-settings agreement, output rules, and the forbidden-API list (static check of the player text).
 
 ## 9a. Limits and numerics for non-JS players (codec 01)
 

@@ -6,10 +6,14 @@ const P = { lr: 0.01, lim: 3, ad: 1.1, w0: 0.2, eps: 0.005 };   // codec 01 mode
 
 // One arithmetic-decoding stream. Must match the loader's B() operation for operation (SPEC 5/6a):
 // contexts and mixer weights live in one map keyed by JavaScript array-to-string conversion.
-export function Stream(D, start) {
+// `budget` (optional, shared by a payload's streams) counts binary decisions and throws once it runs out.
+export const LIMITS = { entries: 1048576, decisions: 1048576 };   // SPEC 9a
+export function Stream(D, start, budget) {
   const M = new Map(); let v = 0, r = 1, p = start;
   const get = (k, f) => { const s = String(k); let o = M.get(s); if (o === undefined) M.set(s, o = f()); return o; };
   this.B = (c, j, u) => {
+    if (budget && ++budget.decisions > budget.max) throw Object.assign(Error(`more than ${budget.max} binary decisions (SPEC 9a)`), { limit: 'decisions' });
+    if (p > D.length + 6) throw Object.assign(Error('stream ran past the end of the digits'), { limit: 'overrun' });
     let d = 0;
     const cs = c.map((a0, i) => { const a = get([i, j, a0], () => ({ p: 0.5, n: 0 })), w = get([i, u, a.n], () => ({ p: P.w0 })), x = Math.log(a.p / (1 - a.p)); d += x * w.p; return [a, w, x]; });
     for (; r < 1e5; r *= 10) v = v * 10 + +D[p++];
@@ -19,6 +23,7 @@ export function Stream(D, start) {
     return b;
   };
   this.pos = () => p;
+  this.entries = () => M.size;
 }
 
 // ---- settings stream: fixed-width fields, context (width, prefix), mixer key 0.6
@@ -72,19 +77,24 @@ export function lengthSamples(runs) {
 }
 
 // Player text (7 bits a character, order-3 contexts). Its length is not in the payload; pass it if known.
-export function readPlayer(D, O, n) {
-  const st = new Stream(D, O); let s = '';
+export function readPlayer(D, O, n, budget) {
+  const st = new Stream(D, O, budget); let s = '';
   for (let z = 0; z < n; z++) { let j = 1; while (j < 128) j += j + st.B([1, 2, 3, 0].map(i => i && s.slice(-i)), j); s += String.fromCharCode(j - 128); }
+  readPlayer.entries = st.entries();
   return s;
 }
 
+// opts: playerLength (decode the player text too), budget: false to switch off the SPEC 9a decision cap.
+// Returns entries per stream (SPEC 9a cap) and the decision count alongside the song.
 export function decodePayload(D, opts = {}) {
   if (!/^[0-9]{14,}$/.test(D)) throw Error('payload must be at least 14 digits');
   const header = { V: +D[0], C: +D.slice(1, 3), F: +D[3], S: +D.slice(4, 9), O: +D.slice(9, 14) };
   if (header.V !== 1 || header.C !== 1) throw Error(`envelope ${header.V}, codec ${header.C} not supported by this decoder`);
-  const { meta, settings } = readSettings(new Stream(D, 14));
-  const score = readScore(new Stream(D, header.S), settings.C, settings.T, settings.voices.length);
-  const out = { header, meta, settings, score, lengthSamples: lengthSamples(settings.runs) };
-  if (opts.playerLength) out.player = readPlayer(D, header.O, opts.playerLength);
+  const budget = opts.budget === false ? null : { decisions: 0, max: LIMITS.decisions };
+  const s1 = new Stream(D, 14, budget), { meta, settings } = readSettings(s1);
+  const s2 = new Stream(D, header.S, budget), score = readScore(s2, settings.C, settings.T, settings.voices.length);
+  const out = { header, meta, settings, score, lengthSamples: lengthSamples(settings.runs), entries: { settings: s1.entries(), score: s2.entries() } };
+  if (opts.playerLength) { out.player = readPlayer(D, header.O, opts.playerLength, budget); out.entries.player = readPlayer.entries; }
+  if (budget) out.decisions = budget.decisions;
   return out;
 }
