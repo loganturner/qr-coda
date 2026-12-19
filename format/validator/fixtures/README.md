@@ -1,5 +1,6 @@
-# Validator fixtures
+# Validator fixtures (own work, CC0)
 
-`test-tune.json` is a 64-row, two-channel tune written for these tests (own work, CC0). `test-tune.uri` is that tune encoded with `toolkit/codec01/codec01.js` (2026-12-19, element output, peak about 1.0 before the clamp; `gain` in song.json is a fraction, 0.5 here):
+- `test-tune.json` / `.uri`: a 64-row, two-channel tune. Valid; its player renders exactly the reference PCM.
+- `bad-tempo.json` / `.uri`: the same with a tempo that falls below 1 sample per tick. Must be rejected.
 
-    node ../../../toolkit/codec01/codec01.js test-tune.json out/test-tune && cat out/test-tune.head out/test-tune.digits > test-tune.uri
+Encoded for package draft 0.7 with a patched copy of `toolkit/codec01/codec01.js` (see `../../vectors/README.md`); regenerate with the toolkit's encoder once it emits draft 0.7. `gain` in song.json is a fraction (0.5 here).
