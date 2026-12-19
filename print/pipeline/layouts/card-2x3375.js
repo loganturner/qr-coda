@@ -26,7 +26,7 @@ export const MAX_MODULE = 7, MIN_MODULE = 6;
 // Logan's wording (2026-12-19), broken to clear the right-hand column.
 export const INSTRUCTIONS = ['Take a photo, then copy the QR code data and paste', 'into your browser\u2019s URL bar. No Internet needed.'];
 export const SITE = 'qr-coda.org';
-export const STRIP_PT = 29, STRIP_LEAD = 35;    // dots at 600 dpi: 29 = 3.5 pt (Logan: one point under the first 4.4 pt)
+export const STRIP_PT = 33, STRIP_LEAD = 40;    // dots at 600 dpi: 33 = 4 pt (Logan)
 export const UI_FONT = { file: 'sourcesans3/SourceSans3[wght].ttf', wght: 500 };
 
 // Code size and position for a payload: modules are a whole number of dots (see the header).
@@ -82,7 +82,7 @@ export function compose(ctx, card, number, total) {
     for (const line of b.lines) { paths.push(linePath(tb.font, line, b.size, M, y + lh * 0.82)); y += lh; }
   }
   const ui = fontOf(ctx, UI_FONT), uiBold = fontOf(ctx, { ...UI_FONT, wght: 700 }), sy = M + NP - STRIP;
-  const b0 = sy + 40, b1 = b0 + STRIP_LEAD;
+  const b0 = sy + 38, b1 = b0 + STRIP_LEAD;
   INSTRUCTIONS.forEach((l, i) => paths.push(linePath(ui, l, STRIP_PT, M, i ? b1 : b0)));
   paths.push(linePath(uiBold, `Draft ${ctx.deck.format}`, STRIP_PT, M + BOX, b0, 'right'));
   paths.push(linePath(ui, SITE, STRIP_PT, M + BOX, b1, 'right'));
