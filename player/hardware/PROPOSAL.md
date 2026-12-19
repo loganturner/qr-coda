@@ -101,6 +101,15 @@ Plan, each step small:
    the classical sampler cards in a fixed tray.
 4. Then the enclosure: a slot the card drops into, LED light, two buttons, a speaker.
 
+## Minimum target platform
+
+Research in `research/min-platform.md` (2026-12-19). Every future player must decode codec 01 once
+v1.0 ships, so codec 01's needs are the permanent floor: **about 24 MB of free RAM for the decoder
+and a hardware double-precision FPU** (Cortex-A or RV64GC class: Milk-V Duo 256M at $8, Luckfox Pico,
+any Raspberry Pi). The ESP32-P4 meets the RAM floor but takes tens of seconds a card. Fitting 8 MB
+microcontrollers would cost the hardest cards about 10% of their notes, or cut long songs, and those
+chips would still be slow, so I recommend not supporting them.
+
 ## What the format and toolkit need to guarantee
 
 Sent to the format and toolkit threads on 2026-12-19. The format thread adopted all four in SPEC
