@@ -5,7 +5,7 @@ plays its piece offline in a browser and keeps every note of the score. The card
 format draft the codes were built against; they are pre-1.0 samples, not a release.
 
 Printable sheet: `classical-sampler.pdf` (print at 100% / Actual Size, cut on the marks: 5 vertical
-and 4 horizontal cuts). Sources and licenses: `CREDITS.md`.
+and 4 horizontal cuts). Sources and licenses: `CREDITS.md` (generated).
 
 | Card | Notes kept | Length | Timing grid | QR version | Module | Code width |
 |---|---|---|---|---|---|---|
@@ -53,17 +53,12 @@ American wood type), Elsie (Joplin), Cormorant Garamond (Debussy, French Garamon
 
 ## Rebuilding
 
-    pip install numpy pillow segno opencv-python-headless fonttools img2pdf pymupdf zxing-cpp
-    python3 build.py --verify      # out/classical-sampler.pdf, out/cards/*.png; decodes every code at 600 and 300 dpi
+Everything here is produced by `print/pipeline` from `deck.json`:
 
-To regenerate the codes from the scores (only needed if the encoder or format changes):
+    cd ../../pipeline && npm install
+    node cli.js build ../decks/classical-sampler     # cached; --force to redo everything
+    node cli.js review ../decks/classical-sampler    # review sheets in build/review/
 
-1. Clone https://github.com/MutopiaProject/MutopiaProject (commit f0ea248 used), then for each line of
-   `tools/pieces.txt`: `tools/build_mid.sh <checkout>/ftp <work> <name> <path> [unfold]`. LilyPond runs
-   inside bubblewrap because it no longer has a safe mode.
-2. Mozart, Satie and Debussy have no metronome mark in the source, so LilyPond defaults to 60 bpm:
-   `tools/retempo.py in.mid out.mid <bpm>` with 126, 66 and 66.
-3. `python3 ../../../toolkit/encoders/midi-to-qr/midi2qr.py build midi/<name>.mid -o <out>/<name> --config midi/<name>.config.json`,
-   then copy `<name>.uri` into `codes/`. Mozart, Beethoven and Chopin use the 10 ms time grid in their
-   config because grace notes, 32nds and sextuplets fall off a 4-rows-per-beat grid.
-4. Check each with `format/validator` (`node cli.mjs codes/*.uri`); all twelve pass draft 0.6.
+See `print/pipeline/README.md` for the stages and `print/pipeline/SKILL.md` for the judgment calls
+(piece choice, tempo where the score has none, portrait, facing, crop, typeface). Edit `deck.json`, not
+the generated files (`midi/`, `codes/`, `CREDITS.md`, the PDF).

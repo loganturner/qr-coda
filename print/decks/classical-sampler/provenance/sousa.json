@@ -1,0 +1,22 @@
+{
+ "portrait": {
+  "title": "File:John Philip Sousa.jpg",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/9/9d/John_Philip_Sousa.jpg",
+  "width": 738,
+  "height": 950,
+  "license": "Public domain",
+  "artist": "United States Marine Band",
+  "date": "1880",
+  "thumb": null
+ },
+ "score": {
+  "source": "mutopia",
+  "path": "SousaJP/TheStarsAndStripesForever/TheStarsAndStripesForever.ly",
+  "commit": "f0ea2484",
+  "title": "The Stars and Stripes Forever",
+  "license": "CC0-1.0",
+  "maintainer": "Benjamin Bloomfield",
+  "edition": "Cincinnati: The John Church Company, 1897",
+  "id": "Mutopia-2017/11/06-626"
+ }
+}

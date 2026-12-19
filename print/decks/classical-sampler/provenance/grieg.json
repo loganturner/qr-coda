@@ -1,0 +1,22 @@
+{
+ "portrait": {
+  "title": "File:Edvard Grieg (1888) by Elliot and Fry - 02.jpg",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/c/c0/Edvard_Grieg_%281888%29_by_Elliot_and_Fry_-_02.jpg",
+  "width": 567,
+  "height": 863,
+  "license": "Public domain",
+  "artist": "Elliott &amp; Fry",
+  "date": "1888-03",
+  "thumb": null
+ },
+ "score": {
+  "source": "mutopia",
+  "path": "GriegE/O46/02-lamortdase-strings/02-lamortdase-strings-lys/aasesdeath.ly",
+  "commit": "f0ea2484",
+  "title": "Aase's Death from Peer Gynt Suite I",
+  "license": "CC0-1.0",
+  "maintainer": "Deborah Lowrey",
+  "edition": "Kunkel Brothers 1891",
+  "id": "Mutopia-2014/03/24-247"
+ }
+}

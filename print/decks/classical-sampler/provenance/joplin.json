@@ -1,0 +1,22 @@
+{
+ "portrait": {
+  "title": "File:Scott Joplin.jpg",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/6/6d/Scott_Joplin.jpg",
+  "width": 540,
+  "height": 690,
+  "license": "Public domain",
+  "artist": "unknown",
+  "date": "circa 1900",
+  "thumb": null
+ },
+ "score": {
+  "source": "mutopia",
+  "path": "JoplinS/entertainer/entertainer.ly",
+  "commit": "f0ea2484",
+  "title": "The Entertainer",
+  "license": "CC0-1.0",
+  "maintainer": "Chris Sawer",
+  "edition": "Reproduction of original edition (1902)",
+  "id": "Mutopia-2016/11/25-263"
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "portrait": {
+  "title": "File:Tchaikovsky by Reutlinger (cropped).jpg",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/2/20/Tchaikovsky_by_Reutlinger_%28cropped%29.jpg",
+  "width": 1369,
+  "height": 1910,
+  "license": "Public domain",
+  "artist": "Émile Reutlinger",
+  "date": "1888 published 1904",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/20/Tchaikovsky_by_Reutlinger_%28cropped%29.jpg/1280px-Tchaikovsky_by_Reutlinger_%28cropped%29.jpg"
+ },
+ "score": {
+  "source": "mutopia",
+  "path": "TchaikovskyPI/dansenapolitaine/dansenapolitaine.ly",
+  "commit": "f0ea2484",
+  "title": "Napolitan Dance (Swan Lake)",
+  "license": "CC0-1.0",
+  "maintainer": "Laurence Sardain",
+  "edition": "New arrangement",
+  "id": "Mutopia-2006/12/22-896"
+ }
+}

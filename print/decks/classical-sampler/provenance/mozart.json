@@ -1,0 +1,22 @@
+{
+ "portrait": {
+  "title": "File:Wolfgang-amadeus-mozart 1.jpg",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/1/1e/Wolfgang-amadeus-mozart_1.jpg",
+  "width": 2996,
+  "height": 3840,
+  "license": "Public domain",
+  "artist": "Barbara Krafft",
+  "date": "1819",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Wolfgang-amadeus-mozart_1.jpg/1280px-Wolfgang-amadeus-mozart_1.jpg"
+ },
+ "score": {
+  "source": "mutopia",
+  "path": "MozartWA/KV331/KV331_3_RondoAllaTurca/KV331_3_RondoAllaTurca-lys/KV331_3_RondoAllaTurca.ly",
+  "commit": "f0ea2484",
+  "title": "Sonate Opus KV 331 - Rondo Alla Turca",
+  "license": "CC0-1.0",
+  "maintainer": "Rune Zedeler and Chris Sawer",
+  "edition": "IMSLP",
+  "id": "Mutopia-2015/08/13-108"
+ }
+}

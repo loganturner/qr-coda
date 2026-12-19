@@ -1,0 +1,22 @@
+{
+ "portrait": {
+  "title": "File:George Frideric Handel by Balthasar Denner.jpg",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/f/fa/George_Frideric_Handel_by_Balthasar_Denner.jpg",
+  "width": 2400,
+  "height": 2901,
+  "license": "Public domain",
+  "artist": "Attributed to Balthasar Denner",
+  "date": "between circa 1726 and circa 1728",
+  "thumb": null
+ },
+ "score": {
+  "source": "mutopia",
+  "path": "HandelGF/BWV351/LaRej/LaRej.ly",
+  "commit": "f0ea2484",
+  "title": "La Réjouissance des Feux d'Artifice Royaux (Royal Fireworks)",
+  "license": "CC0-1.0",
+  "maintainer": "Cyprien Lecourt",
+  "edition": "Leipzig: Deutsche Händelgesellschaft, 1886. Plate H.W. 47.",
+  "id": "Mutopia-2017/11/24-1864"
+ }
+}

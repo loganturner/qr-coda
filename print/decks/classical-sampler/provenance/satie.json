@@ -1,0 +1,22 @@
+{
+ "portrait": {
+  "title": "File:Ericsatie.jpg",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/5/58/Ericsatie.jpg",
+  "width": 2651,
+  "height": 3711,
+  "license": "Public domain",
+  "artist": "Henri Manuel",
+  "date": "1920",
+  "thumb": null
+ },
+ "score": {
+  "source": "mutopia",
+  "path": "SatieE/gymnopedie_1/gymnopedie_1.ly",
+  "commit": "f0ea2484",
+  "title": "Gymnopédie No. 1",
+  "license": "CC0-1.0",
+  "maintainer": "Evin Robertson",
+  "edition": "Dover Edition",
+  "id": "Mutopia-2014/12/14-37"
+ }
+}
