@@ -1,6 +1,6 @@
-# QR Coda format, version 1 (draft 0.3)
+# QR Coda format, version 1 (draft 0.6)
 
-Status: draft 0.3, 2026-12-18. Direction accepted by Logan (standalone only, data-only codecs, IEEE doubles, one fixed player per codec). Settings bit layout and test vectors still to come; nothing frozen. "MUST", "SHOULD" and "MAY" are used as in RFC 2119.
+Status: draft 0.6, 2026-12-18. Direction accepted by Logan (standalone only, data-only codecs, IEEE doubles, a tailored player on each card with settings also stored as data). Settings layout pinned in 6a, pending toolkit measurement; test vectors still to come; nothing frozen. "MUST", "SHOULD" and "MAY" are used as in RFC 2119.
 
 ## 0. What this spec covers
 
@@ -38,12 +38,14 @@ The exact loader text is not part of the contract. Readers MUST NOT depend on it
 | `V` | 1 | Envelope version. `1` for this spec |
 | `C` | 2 | Codec ID. `01` = tracker grid synth |
 | `F` | 1 | Flags. 1 = applet present. 2, 4 and 8 are reserved: writers set them to 0, and readers ignore them |
-| `O` | 5 | Digit offset of the player stream from the start of the payload |
-| song stream | 9 to `O` | The song: metadata, then settings, then the score (section 4) |
+| `S` | 5 | Digit offset of the score stream from the start of the payload |
+| `O` | 5 | Digit offset of the player stream |
+| settings stream | 14 to `S` | Metadata, then settings (section 6a) |
+| score stream | `S` to `O` | The notes (section 6a) |
 | player stream | `O` onward | The page's player program, compressed |
 | applet stream | after the player, if flagged | Optional visuals or game (section 3.4) |
 
-The song stream comes first and is self-contained, so a player with its own decoder for codec `C` never touches the player or applet streams.
+Each stream is arithmetic-coded separately and decodes from its own digits. Readers with their own decoder for codec `C` (apps, the site, a jukebox) read the settings stream and then the score stream, and never touch the player. A library view reads only the settings stream. The embedded player is tailored to its song: it holds the song's settings as literals, reads only the score stream, and never needs the settings stream. The encoder MUST write the settings stream and the player's literals from the same song description, and the validator checks that they agree.
 
 A reader that does not know `V` or `C` MUST NOT guess. It shows that the code needs a newer player.
 
@@ -59,14 +61,14 @@ That is about 2,956 bytes of payload if the whole text were digits. The budget i
 
 | Part | Measured | Ceiling | Notes |
 |---|---|---|---|
-| Head (loader) | 563 bytes | 600 bytes | Byte mode, 8 bits a character after percent-encoding |
-| Payload header | 9 digits | 9 digits | 30 bits |
-| Metadata | 0 | 64 bytes | Title and artist cost about 1 byte per character |
-| Player stream | 1,040 bytes | 1,100 bytes | Must play every song of the codec, playlists included |
+| Head (loader) | 578 bytes | 650 bytes | Byte mode, 8 bits a character after percent-encoding; reads the header |
+| Payload header | 14 digits | 14 digits | 47 bits |
+| Settings stream | 92 bytes | 128 bytes | Metadata (title and artist about 1 byte per character), then settings |
+| Player stream | 1,150 bytes | 1,250 bytes | Tailored to the song; reads only the score stream |
 | Applet stream | 0 | Whatever is left | Never at the expense of notes unless the author chooses |
-| Song settings and score | 1,342 bytes left | Everything else | Katamari's full score needs 4,387 bytes, so the toolkit drops notes |
+| Score stream | about 1,125 bytes left | Everything else | Katamari's full score needs 4,387 bytes, so the toolkit drops notes |
 
-The ceilings bound the fixed overhead so that every codec keeps at least about 1,180 bytes for the song in the worst case. A change to the loader or player that exceeds its ceiling needs a spec change. Songs smaller than Katamari simply have room to spare.
+The ceilings bound the fixed overhead so that every codec keeps at least about 920 bytes for the score in the worst case. A change to the loader or player that exceeds its ceiling needs a spec change. Songs smaller than Katamari simply have room to spare.
 
 ## 3. The page
 
@@ -104,9 +106,9 @@ Pages MUST feature-detect these and work without them.
 
 These keep printed cards playable by future players: a Swift app, a C or microcontroller jukebox, the site.
 
-1. **No code needed.** Everything about a song is data under its codec ID: notes, instruments, tempo and effects. The player text is the same for every song of a codec. A player that implements the codec decodes and renders any song of it without running the page's JavaScript.
+1. **No code needed.** Everything about a song is data under its codec ID, in the settings and score streams: notes, instruments, tempo and effects. A player that implements the codec decodes and renders any song of it without running the page's JavaScript. The embedded player may be tailored to its song (decided 2026-12-18), but it MUST NOT do anything the settings stream doesn't describe.
 2. **Rendering is an algorithm.** The codec defines the synth as a sample-by-sample computation producing mono PCM at 44,100 Hz, not as a Web Audio graph. The page plays that buffer through Web Audio.
-3. **Metadata first.** Metadata is at the start of the song stream, so a library view or Media Session can read it without decoding the score.
+3. **Metadata first.** Metadata is at the start of the settings stream, so a library view or Media Session can read it without decoding the score.
 4. **Length and loop stated.** The settings give the length in samples and the loop start (0 = whole song, or none). A queue can schedule songs without rendering them.
 5. **Instrument hints.** Every channel carries a role: drum, bass, lead, pad or other. Pitched voices MAY also carry a General MIDI program number, which is approximate because one voice can stand for several original instruments. A richer player can use these hints to swap in sampled instruments. On Katamari, the roles cost about 5 bytes, and General MIDI programs about 16 more.
 6. **Frozen.** A codec ID's decoder and synth never change after a code using it is published. Changes get a new ID.
@@ -126,7 +128,46 @@ A page that sets Media Session metadata uses title and artist from here. Cover a
 
 A player given any text, such as codes pasted one after another into a note, MUST find every occurrence of the prefix in order and play the payloads as a playlist. Any characters may separate codes.
 
-When joined codes are opened as one URL, only the first loader runs. The later heads are percent-decoded into markup, and their digits end up in the page's body text. A version 1 loader SHOULD play every digit run in the body text in order. Playing the first only is acceptable. Whether Safari accepts such a long joined URL is untested.
+Joining codes into one URL is not supported. A test on 2026-12-18 showed a browser cutting a pasted URL at 8,192 characters, and one code is about 6,600. Each page plays only its own code. Playlists come from players that accept pasted or scanned codes one at a time, such as a dedicated playlist card carrying a generic codec-01 player and no song. Those players read each code's settings and score streams, so they need nothing extra from song cards.
+
+## 6a. Codec 01 settings and score streams
+
+The order and meaning of every field are part of the contract, because other players read them. The toolkit may propose cheaper bit coding before the codec is frozen.
+
+**Coding.** Each field is a fixed-width unsigned integer, most significant bit first. Each bit goes through the stream's model with the context (field width, bits of this field so far). Its mixer-weight key MUST NOT collide with any context key; the reference uses 0.6. A list field is its count, then its items. Signed values use two's complement in their width.
+
+**Context keys.** The model names each context by JavaScript's array-to-string conversion: elements are joined with commas, `undefined` becomes an empty string, and nested arrays flatten. A decoder in another language MUST reproduce these strings exactly.
+
+**1. Metadata.** This is the start of the settings stream, so it can be read without the score.
+
+| Field | Bits | Meaning |
+|---|---|---|
+| present | 4 | One bit each: title, artist, deck, card |
+| title, artist | 6 + 7 per character | Length 0 to 63, then ASCII |
+| deck, card | 10 each | 0 to 999 |
+
+**2. Settings** (rest of the settings stream)
+
+| Field | Bits | Meaning |
+|---|---|---|
+| `C` | 5 | Channels minus 1 (1 to 32) |
+| `T` | 16 | Rows (1 to 65,535) |
+| runs | 8, then 16 + 5 + 20 + 16 each | Count, then per run: rows, ticks per row, samples per tick in units of 2^-8, and per-row change in samples per tick in signed units of 2^-8 |
+| loop | 1 + 16 | Loop on, and the start row (0 = whole song) |
+| `gain` | 10 | Output gain x 1024 |
+| tune | 12 | Signed offset of the base pitch in cents. `f0 = 440 x 2^(tune/1200) / 44,100`, with the codec's fixed reference pitch |
+| flags | 5 | 32-point waves (else 16), interpolation, vibrato, glide, arpeggios |
+| waves | 4, then 4 per point | Count (0 to 15), then each wave's points as digits 0 to 9 |
+| voices | 5, then 4 + 4 (+ 6 + 6 if arpeggios) | Count (0 to 16), then per voice: wave, decay digit, and two arpeggio steps (0 to 35) |
+| drums | 5, then 5 x 4 | Count (0 to 27), then per drum: noise gain, filter, decay, tone gain, tone pitch (digits 0 to 9) |
+| roles | 3 per channel | 0 other, 1 drum, 2 bass, 3 lead, 4 pad |
+| programs | 1 (+ 7 per voice) | General MIDI program per voice, if the flag is set |
+
+The song length in samples is not stored. It is the floor of the sequential, tick-by-tick sum of samples per tick over all runs, plus 9. That is how the renderer accumulates; a closed-form product can differ in the last bit. A queue computes it without rendering.
+
+**3. Score** (the score stream). The score is unchanged from today's encoder: per channel, `T` cells of 0 (nothing), 1 (note off), or `pitch + 128 x (voice x 8 + level)`.
+
+**Noise.** All noise comes from xorshift32 (shifts 13, 17, 5), reseeded with 2,463,534,242 at the start of each channel, so channels can render independently. The renderer takes one draw per drum output sample of that channel, in order, and maps the unsigned 32-bit state `x` to `x / 2^31 - 1`. `Math.random` MUST NOT be used.
 
 ## 7. Identity
 
@@ -153,4 +194,4 @@ Version 1 uses one fixed player per codec, carrying every module. A later codec 
 
 - Whether Chrome opens a pasted `data:text/html` URL. Firefox explicitly allows typed and pasted ones. iOS Safari ran a pasted `data:text/html;base64` URL on 2026-12-17; the percent-encoded form is expected to behave the same.
 - Lock-screen metadata on iOS for Web Audio playback.
-- Byte cost of guarantees 1, 4 and 5 on real songs (toolkit).
+- Fixed cost on Katamari after the split (toolkit, 2026-12-18): head 578 B, player 1,150 B, settings 92 B, 1,820 B in all, 217 B more than the pre-v1 code.

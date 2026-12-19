@@ -1,8 +1,8 @@
 # QR Coda data format
 
-Status: SPEC.md draft 0.1 (standalone profile only, per Logan 2026-12-18). No code yet.
+Status: SPEC.md draft 0.6. Direction accepted by Logan on 2026-12-18. Validator checks structure, header and bit budget; the reference decoder is in progress.
 
-Proposal: https://claude.ai/artifact/Hku8yxhJWyLAciNLMKbszo
+Proposal: [PROPOSAL.md](PROPOSAL.md) (superseded first design; SPEC.md is current)
 
 Planned layout once agreed:
 
