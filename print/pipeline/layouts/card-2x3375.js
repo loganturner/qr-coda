@@ -2,7 +2,10 @@
 // "Card size target" and "Logan's direction").
 //
 // - White everywhere, black ink only. Code at the bottom in a 1016-dot (43 mm) box, modules a whole
-//   number of dots (7 where the version allows, else 6), so no module is resampled.
+//   number of dots (7 where the version allows, else 6), so no module is resampled. 6 dots (0.254 mm)
+//   is the floor Logan scan-tested: v39 and v40 at 6 dots (1038 and 1062 dots) overflow the box
+//   evenly into the surrounding margin rather than drop to 5 dots, which leaves 11.5 modules or more
+//   of quiet zone on every side (v40 is then the tested 45 mm code on a 2 in card).
 // - One unprinted margin M runs around the card and between nameplate and code; the code's quiet zone
 //   (>= 4 modules) is inside its box, so the nameplate never reaches it.
 // - Nameplate: period typeface on the left (composer, rule, title, note), portrait on the right.
@@ -19,7 +22,7 @@ export const STRIP = 96;
 export const PX = 3;                           // dots per portrait pixel (200 dpi)
 export const ART_W = 156 * PX, ART_H = 204 * PX;
 export const GAP = 44;
-export const MAX_MODULE = 7;
+export const MAX_MODULE = 7, MIN_MODULE = 6;
 export const INSTRUCTIONS = ['To play offline: take a photo of the code, open the', 'photo, long-press the code, Copy, paste into Safari.'];
 export const UI_FONT = { file: 'sourcesans3/SourceSans3[wght].ttf', wght: 500 };
 
@@ -53,7 +56,7 @@ export function compose(ctx, card, number, total) {
   const card_ = new Bitmap(W, H);
   // code
   const text = fs.readFileSync(ctx.p('codes', card.id + '.uri'), 'utf8').trim();
-  const q = qrMatrix(text), dots = Math.min(MAX_MODULE, Math.floor(BOX / q.size)), size = q.size * dots;
+  const q = qrMatrix(text), dots = Math.max(MIN_MODULE, Math.min(MAX_MODULE, Math.floor(BOX / q.size))), size = q.size * dots;
   const qx = M + Math.floor((BOX - size) / 2), qy = H - M - BOX + Math.floor((BOX - size) / 2);
   card_.blit(Bitmap.fromInk(q.data, q.size, q.size, dots), qx, qy);
   // portrait
