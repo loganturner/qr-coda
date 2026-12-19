@@ -1,11 +1,20 @@
 # midi-to-qr
 
-Standard MIDI files to one self-playing QR code, through `../../codec01`. Note selection, the
-optimizer and QR output are shared with `../mod-to-qr`, so set that up first (`scripts/setup.sh`),
-plus `pip install mido`.
+Standard MIDI files to one self-playing QR code, through `../../codec01`. JavaScript (Node 20+, or
+a browser later); note selection, the optimizer and QR output are in `../../core`. Run `npm install` in
+`toolkit/` first.
 
-    python3 midi2qr.py inspect song.mid
-    python3 midi2qr.py build song.mid -o out/name [--config c.json] [--seconds 60]
+    node midi2qr.js inspect song.mid
+    node midi2qr.js build song.mid -o out/name [--config c.json] [--seconds 60]
+
+Writes `name.uri` (the code text), `name.png`, `name.player.js`, `name.report.json` and, with ffmpeg,
+`name-preview.mp3`. As a module: `encodeMidi(bytes, cfg, {seconds, rounds, name, say})` returns
+`{text, head, digits, player, report, preview()}`.
+
+This replaced the Python `midi2qr.py` (2026-12-19). The port builds the same song cell for cell on the
+test files, and codes that keep every note come out byte-identical. When notes must be dropped the
+search is random and time-bounded, so results vary by a few percent between runs (Joplin's Maple Leaf
+Rag: 847 of 2,473 notes kept vs 872 with the native build, in 122 s vs 187 s).
 
 How a MIDI file becomes a score:
 
@@ -21,5 +30,7 @@ How a MIDI file becomes a score:
 Config keys: `start`, `end` (seconds), `grid` (`beat` or `time`), `row_ms`, `timing_tolerance`,
 `title`, `artist`, `drop_channels` (MIDI channels 1-16), and mod-to-qr's `preset`, `weights`,
 `sections`, `pins`.
+
+Instrument order breaks ties by decay (the Python version used set order, which varied by run).
 
 Limits: no pitch bend, no reference rendering yet (so no similarity score), mono output.
