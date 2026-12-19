@@ -86,3 +86,10 @@ test('a tempo outside [1, 4096) is rejected before the score is decoded', async 
   const r = await validate(bad);
   assert.ok(r.codes[0].errors.some(e => e.rule === 'tempo'));
 });
+
+test('Unicode names round-trip', async () => {
+  const u = readFileSync(new URL('./fixtures/unicode-names.uri', import.meta.url), 'utf8').trim();
+  const r = await validate(u);
+  assert.equal(r.ok, true, JSON.stringify(r.codes[0].errors));
+  assert.equal(r.codes[0].info.title, 'Åse’s Death ♪'); assert.equal(r.codes[0].info.artist, 'Dvořák (test, CC0)');
+});
