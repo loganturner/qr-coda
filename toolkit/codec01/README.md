@@ -36,8 +36,9 @@ output is a property of the page only; the payload's song is the same either way
 The page follows SPEC 3.6: it shows "rendering", renders on load, then shows the title as a heading
 with the artist and deck/card number below it. Element output adds the browser's own audio controls,
 and Web Audio output adds one Play/Pause button. Zelda's player costs 912 B as element output, against
-938 B with the old buttons and 856 B for the old Web Audio page. The page keeps `zoom=4` so phones show
-it at a readable size.
+938 B with the old buttons and 856 B for the old Web Audio page. For phone-width layout the page adds a
+`width=device-width` viewport meta tag (about 30 B). An earlier `zoom=4` on the body clipped iOS's native
+audio controls.
 
 ## Fixed cost on Katamari (2026-12-18)
 
