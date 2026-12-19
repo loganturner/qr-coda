@@ -50,7 +50,7 @@ function makePlayer(J) {
     : `x=0;g=_=>{x=new AudioContext;q=x.createBufferSource();q.buffer=Z;${J.loop[0] ? `q.loop=1;${Ls ? `q.loopStart=${num(Ls / 44100)};q.loopEnd=Z.duration;` : ''}` : ''}q.connect(x.destination);q.start()};` + top +
       `<p><button onclick=x?x.state==\\"running\\"?x.suspend():x.resume():g()>Play/Pause</button>"`;
   const head = 'M={};v=0;r=1;p=+D.slice(4,9);' + dec + ';';
-  const text = 'N.style.zoom=4;N.innerHTML="rendering";setTimeout(_=>{' + head + ren + ';' + page + '},50)';     // let the status text paint first
+  const text = 'document.head.innerHTML="<meta name=viewport content=width=device-width>";N.innerHTML="rendering";setTimeout(_=>{' + head + ren + ';' + page + '},50)';     // phone-width layout (body zoom clipped iOS's native audio controls); let the status text paint first
   if ([...text].some(c => c.charCodeAt(0) > 127 || c.charCodeAt(0) < 32)) throw Error('player text must be printable ASCII');
   return {text, head, ren, output: elem ? 'element' : 'webaudio'};
 }
