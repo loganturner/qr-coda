@@ -40,15 +40,17 @@ function makePlayer(J) {
   // loop the whole song, so it is used when the song ends or loops from the start; Web Audio keeps a mid-song loop point
   const elem = J.output == 'element' || (J.output != 'webaudio' && !(J.loop[0] && Ls));
   if (elem && J.loop[0] && Ls) throw Error('the element output cannot loop to a mid-song loop point');
-  const top = `x=0;(navigator.audioSession||{}).type="playback";${ms}N.style.zoom=4;N.innerHTML="${m.title ? `<small>${q(m.title)}</small><br>` : ''}`;
+  // default page (SPEC 3.6): heading, then the native audio controls (element) or one play/pause button (Web Audio)
+  const sub = [m.artist && q(m.artist), m.deck != null && m.card != null ? `deck ${m.deck} card ${m.card}` : m.card != null ? `card ${m.card}` : ''].filter(x => x).join('<br>');
+  const hd = `${m.title ? `<h3>${q(m.title)}</h3>` : ''}${sub}`;
+  const top = `(navigator.audioSession||{}).type="playback";${ms}N.innerHTML="${hd}`;
   const page = elem
     ? `a=new DataView(new ArrayBuffer(44+(n=${len})*2));[1179011410,36+n*2,1163280727,544501094,16,65537,44100,88200,1048578,1635017060,n*2].map((v,i)=>a.setUint32(i*4,v,1));for(i=0;i<n;)a.setInt16(44+i*2,b[i++]*32767,1);` +
-      `A=new Audio(URL.createObjectURL(new Blob([a])));${J.loop[0] ? 'A.loop=1;' : ''}` + top +
-      `<button onclick=A.paused?A.play():A.pause()>Play/Pause</button> <button onclick=A.currentTime=0;A.play()>Restart</button>"`
-    : `g=_=>{x&&x.close();x=new AudioContext;q=x.createBufferSource();q.buffer=Z;${J.loop[0] ? `q.loop=1;${Ls ? `q.loopStart=${num(Ls / 44100)};q.loopEnd=Z.duration;` : ''}` : ''}q.connect(x.destination);q.start()};` + top +
-      `<button onclick=x?x.state==\\"running\\"?x.suspend():x.resume():g()>Play/Pause</button> <button onclick=g()>Restart</button>"`;
+      `A=new Audio(URL.createObjectURL(new Blob([a])));A.controls=1;${J.loop[0] ? 'A.loop=1;' : ''}` + top + `";N.append(A)`
+    : `x=0;g=_=>{x=new AudioContext;q=x.createBufferSource();q.buffer=Z;${J.loop[0] ? `q.loop=1;${Ls ? `q.loopStart=${num(Ls / 44100)};q.loopEnd=Z.duration;` : ''}` : ''}q.connect(x.destination);q.start()};` + top +
+      `<p><button onclick=x?x.state==\\"running\\"?x.suspend():x.resume():g()>Play/Pause</button>"`;
   const head = 'M={};v=0;r=1;p=+D.slice(4,9);' + dec + ';';
-  const text = head + ren + ';' + page;
+  const text = 'N.style.zoom=4;N.innerHTML="rendering";setTimeout(_=>{' + head + ren + ';' + page + '},50)';     // let the status text paint first
   if ([...text].some(c => c.charCodeAt(0) > 127 || c.charCodeAt(0) < 32)) throw Error('player text must be printable ASCII');
   return {text, head, ren, output: elem ? 'element' : 'webaudio'};
 }
