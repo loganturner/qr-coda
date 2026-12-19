@@ -3,6 +3,8 @@
 // Usage: const report = await validate(text)  ->  { ok, codes: [...], errors: [...] }
 // Each finding names the SPEC.md section it enforces.
 
+import { decodePayload, LIMITS } from '../ref/decode.js';
+
 export const SPEC_DRAFT = '0.6';
 export const PREFIX = "data:text/html,%3Cbody/onload='";
 export const HEAD_END = "'id=N%3E";
@@ -72,8 +74,55 @@ export async function validateCode(chunk) {
     if (info.playerBytes > CEILING.player) finding(errors, '2a', 'player-ceiling', `player and applet streams take ${info.playerBytes} bytes; the player ceiling is ${CEILING.player}`);
   }
   info.cardId = await sha256Hex(digits);
-  finding(warnings, '4-5', 'not-decoded', 'streams not decoded yet: metadata, settings ranges, settings-versus-player agreement, forbidden-API and guarantee checks wait for the codec-01 reference decoder');
+  if (!errors.length && C === 1) decodeChecks(digits, loader, errors, warnings, info);
   return { errors, warnings, info };
+}
+
+// What a player text must not use (SPEC 3.4). A static scan, so it reports names, not proven calls.
+const FORBIDDEN = [
+  [/\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|\bimport\s*\(|importScripts/, 'network'],
+  [/https?:\/\//, 'network (URL)'],
+  [/localStorage|sessionStorage|indexedDB|\.cookie\b|caches\./, 'storage'],
+  [/Math\.random|crypto\.getRandomValues|Date\.now|new Date\b|performance\.now/, 'unseeded randomness or clock'],
+];
+
+// Codec 01 checks that need the streams decoded (SPEC 3.4-3.6, 5, 6a, 9a).
+function decodeChecks(digits, loader, errors, warnings, info) {
+  let loaderText = loader;
+  try { loaderText = decodeURIComponent(loader); } catch (e) { /* reported above */ }
+  const lm = /z\+\+<(\d+)/.exec(loaderText), playerLength = lm ? +lm[1] : 0;
+  let r;
+  try { r = decodePayload(digits, { playerLength }); }
+  catch (e) { finding(errors, e.limit === 'decisions' ? '9a' : '6a', e.limit || 'decode', `streams do not decode: ${e.message}`); return; }
+  const { meta, settings: s, player } = r;
+  info.decisions = r.decisions; info.maxEntries = Math.max(...Object.values(r.entries));
+  info.title = meta.title; info.artist = meta.artist;
+  info.channels = s.C; info.rows = s.T; info.lengthSeconds = +(r.lengthSamples / 44100).toFixed(2);
+  info.notes = r.score.reduce((n, ch) => n + ch.filter(c => (c & 127) > 1).length, 0);
+  for (const [k, n] of Object.entries(r.entries)) if (n > LIMITS.entries) finding(errors, '9a', 'entries', `${k} stream uses ${n} contexts; the cap is ${LIMITS.entries}`);
+  // metadata (section 5)
+  for (const k of ['title', 'artist']) if (meta[k] !== undefined && !/^[\x20-\x7e]*$/.test(meta[k])) finding(errors, '5', 'meta-ascii', `${k} has characters outside printable ASCII`);
+  for (const k of ['deck', 'card']) if (meta[k] > 999) finding(errors, '5', 'meta-range', `${k} number ${meta[k]} is over 999`);
+  if (meta.title === undefined) finding(warnings, '3.5', 'no-title', 'no title: the lock screen and the default page will show none');
+  // settings (section 6a)
+  const rows = s.runs.reduce((a, x) => a + x[0], 0);
+  if (!s.runs.length || rows !== s.T) finding(errors, '6a', 'runs', `tempo runs cover ${rows} rows; the score has ${s.T}`);
+  if (s.loop[0] && s.loop[1] >= s.T) finding(errors, '6a', 'loop', `loop row ${s.loop[1]} is past the last row (${s.T - 1})`);
+  if (s.roles.some(x => x > 4)) finding(errors, '6a', 'roles', 'channel role over 4 (0 other, 1 drum, 2 bass, 3 lead, 4 pad)');
+  if (s.voices.some(v => v[0] >= s.waves.length)) finding(errors, '6a', 'voices', 'a voice names a wave that is not in the settings');
+  // player (sections 3.4-3.6, 9a)
+  if (!player) { finding(warnings, '6a', 'player-length', 'player length not found in the loader; player text not checked'); return; }
+  info.playerChars = player.length;
+  if (!player.includes(`q<${s.C}`) || !player.includes(`t<${s.T}`)) finding(errors, '4', 'player-settings', `player literals disagree with the settings stream (C=${s.C}, T=${s.T})`);
+  if (meta.title && !player.includes(JSON.stringify(meta.title).slice(1, -1))) finding(warnings, '4', 'player-title', 'player does not show or announce the settings title');
+  for (const [re, what] of FORBIDDEN) { const m = re.exec(player); if (m) finding(errors, '3.4', 'forbidden', `player uses ${what}: ${JSON.stringify(m[0])}`); }
+  const element = /new Audio\b|createObjectURL/.test(player), midLoop = s.loop[0] && s.loop[1] > 0;
+  info.output = element ? 'element' : 'webaudio';
+  if (element && midLoop) finding(errors, '3.5', 'output', 'element output with a mid-song loop point; such songs must use Web Audio');
+  if (/loopStart/.test(player) && !/loopEnd/.test(player)) finding(errors, '3.5', 'loop-end', 'loopStart without loopEnd loops the whole buffer');
+  if (/setInt16/.test(player) && !/setInt16\([^;]*Math\.(max|min)/.test(player)) finding(warnings, '9a', 'clamp', 'samples reach setInt16 with no visible clamp to [-1, 1]; loud samples would wrap');
+  if (/\bzoom\b/.test(player)) finding(warnings, '3.6', 'zoom', 'body zoom clips iOS native audio controls; use a width=device-width viewport meta');
+  if (!/mediaSession/.test(player) && meta.title) finding(warnings, '3.5', 'media-session', 'player does not set Media Session metadata');
 }
 
 // Validate any text: one code, or several pasted together.

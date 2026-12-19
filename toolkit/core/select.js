@@ -24,7 +24,8 @@ const same = (a, b) => a.length === b.length && a.every((r, q) => r.every((v, t)
 // codec 01 encode of a song object, with the report keys midi2qr.py/mod2qr.py used
 export function encodeSong(J, withVerify = false) {
   const r = codec.encode(J), song = +(r.settings_bytes + r.score_bytes).toFixed(1);
-  const rep = { bits: r.bits, limit: r.limit, spare_bytes: r.spare_bytes, head: r.head, player: r.player_bytes, settings: r.settings_bytes, score: r.score_bytes, song, music: song, digits: r.D.length, guard: +r.guard.toExponential(2), verified: null };
+  const rep = { bits: r.bits, limit: r.limit, spare_bytes: r.spare_bytes, head: r.head, player: r.player_bytes, settings: r.settings_bytes, score: r.score_bytes, song, music: song, digits: r.D.length, guard: +r.guard.toExponential(2), contexts: r.entries, decisions: r.decisions, over_cap: r.over_cap, verified: null };
+  if (r.over_cap.length) rep.bits = Math.max(rep.bits, LIMIT + 1);     // over the decoder caps counts as not fitting, so the search drops notes
   if (withVerify) rep.verified = codec.verify(r.D, r.J, r.pl, r.fl);
   return { rep, r };
 }

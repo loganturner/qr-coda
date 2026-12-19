@@ -211,6 +211,7 @@ export async function encodeMidi(buf, cfg = {}, { seconds = 60, rounds = 1, name
   const t0 = Date.now(), j = new MidiJob(buf, cfg, name);
   await make(j, seconds, { rounds, say }); const [sc, , st] = j.fit, { rep, r } = j.enc(sc, true);
   if (!rep.verified) throw new Error('decoder check failed; do not ship this code');
+  if (rep.over_cap.length) throw new Error(rep.over_cap.join('; '));
   if (rep.bits > LIMIT) throw new Error('does not fit');
   const m = QR.matrix(r.headText, r.D); rep.scan_ok = await QR.scans(r.headText, r.D, m); rep.version = m.version;
   if (!rep.scan_ok) throw new Error('the image did not read back correctly');
