@@ -20,6 +20,19 @@ player text and score through the real loader and player, run as a browser would
 field through the loader's own decoder. `guard` is the closest any coding decision came to a rounding
 boundary (SPEC section 9); anything under 1e-9 should be re-encoded.
 
+## Playback output (SPEC 3.5)
+
+The page plays the rendered buffer one of two ways, chosen per card (`output` in song.json):
+
+- **element** (default when the song ends, or loops from the start): an HTML audio element playing a
+  16-bit mono WAV of the buffer from a blob URL. iOS shows scrubbing and skip buttons on the lock screen.
+  Costs about 80 bytes of compressed player over Web Audio.
+- **webaudio** (default, and required, when the loop point is after 0): an `AudioBufferSourceNode` with
+  `loopStart` and `loopEnd` both set, so the loop back to the loop point is seamless. No scrubbing on iOS.
+
+Both set Media Session title and artist when the song has them, and neither sets position state. The
+output is a property of the page only; the payload's song is the same either way.
+
 ## Fixed cost on Katamari (2026-12-18)
 
 | | Bytes |

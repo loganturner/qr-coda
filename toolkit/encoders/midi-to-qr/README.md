@@ -28,7 +28,7 @@ How a MIDI file becomes a score:
 - **Roles and programs** are written into the song stream as the format asks.
 
 Config keys: `start`, `end` (seconds), `grid` (`beat` or `time`), `row_ms`, `timing_tolerance`,
-`title`, `artist`, `drop_channels` (MIDI channels 1-16), and mod-to-qr's `preset`, `weights`,
+`title`, `artist`, `output` (`element` or `webaudio`, see codec01's README), `drop_channels` (MIDI channels 1-16), and mod-to-qr's `preset`, `weights`,
 `sections`, `pins`.
 
 Instrument order breaks ties by decay (the Python version used set order, which varied by run).

@@ -11,7 +11,7 @@
 // picks the notes that fit.
 //
 // Config keys (all optional): start, end (seconds), grid ("beat" or "time"), row_ms (time grid),
-// timing_tolerance (seconds), title, artist, preset, weights, sections, pins, channel_weights,
+// timing_tolerance (seconds), title, artist, output ("element" or "webaudio"; default by loop point), preset, weights, sections, pins, channel_weights,
 // drop_channels (MIDI channels, 1-16).
 import { readMidi } from './midi.js';
 import { LIMIT, SR, zeros, prune, make, encodeSong, renderSong } from '../../core/select.js';
@@ -195,7 +195,7 @@ export class MidiJob {
     const c = this.cfg, roles = S.roles2 || S.roles, C = score.length, title = 'title' in c ? c.title : S.title;
     return { meta: Object.fromEntries([['title', title], ['artist', c.artist]].filter(([, v]) => v)), score: score.map(r => Array.from(r)), runs: this.runs.map(r => [...r]), loop: [1, 0], gain: this.gain, tune: 0,
       flags: { w32: false, interp: true, vib: false, glide: false, arps: false }, waves: S.waves, voices: S.voices.length ? S.voices.map(v => [v[0], v[1], 0, 0]) : [[0, 0, 0, 0]],
-      drums: S.drums, roles: roles.length >= C ? roles.slice(0, C) : [...roles, ...new Array(C - roles.length).fill(0)], programs: (S.programs2 || S.programs).length ? (S.programs2 || S.programs) : null };
+      drums: S.drums, ...(c.output ? { output: c.output } : {}), roles: roles.length >= C ? roles.slice(0, C) : [...roles, ...new Array(C - roles.length).fill(0)], programs: (S.programs2 || S.programs).length ? (S.programs2 || S.programs) : null };
   }
   // codec 01 encode of a (reduced) score after dropping unused channels and instruments; full adds the code and a decode check
   enc(score, full = false) {

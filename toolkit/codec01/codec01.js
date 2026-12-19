@@ -3,7 +3,8 @@
 //   node codec01.js song.json --pcm out.f32  renders the song with the real player text (float32 mono, 44.1 kHz)
 // song.json: {meta:{title,artist,deck,card}, C, T, runs:[[rows,ticks,samplesPerTick,perRowChange]] (stored in units of 1/256 sample), loop:[on,startRow],
 //   gain, tune (cents), flags:{w32,interp,vib,glide,arps}, waves:[[digits]], voices:[[wave,decay,arp1,arp2]],
-//   drums:[[5 digits]], roles:[0-4 per channel], programs:null|[GM per voice], score:[[cells per row] per channel]}
+//   drums:[[5 digits]], roles:[0-4 per channel], programs:null|[GM per voice], score:[[cells per row] per channel],
+//   output: optional 'element' | 'webaudio' (page playback, SPEC 3.5; default element unless the loop point is after 0)}
 'use strict';
 const fs = require('fs');
 
@@ -35,13 +36,21 @@ function makePlayer(J) {
     `Z=new AudioBuffer({length:${len},sampleRate:44100});b=Z.getChannelData(0);S.map(e=>{E=o=${F.glide ? 'f=' : ''}0;${dr ? 'Xs=2463534242;' : ''}${one ? `h=${runs[0][1]};d=${num(runs[0][2])};` : ''}let i=0,s=0,P=0,V=0,w,${F.arps ? 'a=[0],' : ''}${dr ? 'I,L,T,G,H,J,' : ''}x,K,F,n,r;e.map((c,t)=>{${one ? '' : '[h,d]=R[t];'}if(n=c&127){${F.glide ? 'f=n<100&s>1&s<100&t-o<3&(n-s)**2<9?s-n:0;' : ''}s==n||(o=t);s=n;V=${num(gain)}*2**(-(c>>7&7)/2);${ton && dr ? `if(s>99){${setD}}else{${setV}}` : `if(s>1){${dr ? setD : setV}}`}K=Math.exp(-K/44100)}for(k=h;k--;${F.glide ? 'f-=Math.sign(f)' : ''}){${ton ? `F=2**((${pit})/12)*${f0.toPrecision(6).replace(/^0/, '')};` : ''}n=(E+=d)-i|0;if(s<2|V<1e-4)i+=n;else for(;n--;V*=K)b[i++]+=V*${ton && dr ? `(s>99?${drum}:${wave})` : ton ? wave : `(${drum})`}}})})`;
   const m = J.meta || {}, q = x => (x || '').replace(/[<&"\\]/g, '');
   const ms = m.title || m.artist ? `try{navigator.mediaSession.metadata=new MediaMetadata(${JSON.stringify(Object.assign({}, m.title ? {title: m.title} : {}, m.artist ? {artist: m.artist} : {}))})}catch(e){}` : '';
-  const lp = J.loop[0] ? num(Ls / 44100) : -1;
-  const page = `g=_=>{x&&x.close();x=new AudioContext;q=x.createBufferSource();q.buffer=Z;${J.loop[0] ? `q.loop=1;${Ls ? `q.loopStart=${lp};` : ''}` : ''}q.connect(x.destination);q.start()};` +
-    `x=0;(navigator.audioSession||{}).type="playback";${ms}N.style.zoom=4;N.innerHTML="${m.title ? `<small>${q(m.title)}</small><br>` : ''}<button onclick=x?x.state==\\"running\\"?x.suspend():x.resume():g()>Play/Pause</button> <button onclick=g()>Restart</button>"`;
+  // output (SPEC 3.5): an audio element playing a WAV of the buffer gives scrubbing and skip buttons on iOS but can only
+  // loop the whole song, so it is used when the song ends or loops from the start; Web Audio keeps a mid-song loop point
+  const elem = J.output == 'element' || (J.output != 'webaudio' && !(J.loop[0] && Ls));
+  if (elem && J.loop[0] && Ls) throw Error('the element output cannot loop to a mid-song loop point');
+  const top = `x=0;(navigator.audioSession||{}).type="playback";${ms}N.style.zoom=4;N.innerHTML="${m.title ? `<small>${q(m.title)}</small><br>` : ''}`;
+  const page = elem
+    ? `a=new DataView(new ArrayBuffer(44+(n=${len})*2));[1179011410,36+n*2,1163280727,544501094,16,65537,44100,88200,1048578,1635017060,n*2].map((v,i)=>a.setUint32(i*4,v,1));for(i=0;i<n;)a.setInt16(44+i*2,b[i++]*32767,1);` +
+      `A=new Audio(URL.createObjectURL(new Blob([a])));${J.loop[0] ? 'A.loop=1;' : ''}` + top +
+      `<button onclick=A.paused?A.play():A.pause()>Play/Pause</button> <button onclick=A.currentTime=0;A.play()>Restart</button>"`
+    : `g=_=>{x&&x.close();x=new AudioContext;q=x.createBufferSource();q.buffer=Z;${J.loop[0] ? `q.loop=1;${Ls ? `q.loopStart=${num(Ls / 44100)};q.loopEnd=Z.duration;` : ''}` : ''}q.connect(x.destination);q.start()};` + top +
+      `<button onclick=x?x.state==\\"running\\"?x.suspend():x.resume():g()>Play/Pause</button> <button onclick=g()>Restart</button>"`;
   const head = 'M={};v=0;r=1;p=+D.slice(4,9);' + dec + ';';
   const text = head + ren + ';' + page;
   if ([...text].some(c => c.charCodeAt(0) > 127 || c.charCodeAt(0) < 32)) throw Error('player text must be printable ASCII');
-  return {text, head, ren};
+  return {text, head, ren, output: elem ? 'element' : 'webaudio'};
 }
 
 

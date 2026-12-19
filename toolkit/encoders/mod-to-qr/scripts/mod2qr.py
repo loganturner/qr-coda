@@ -99,7 +99,7 @@ class Job:
         d = j.json(score); c = j.cfg
         return dict(meta={k: v for k, v in (('title', c.get('title')), ('artist', c.get('artist'))) if v}, score=d['S'], runs=d['runs'], loop=[0 if c.get('loop') is False else 1, 0],
                     gain=d['gain'], tune=1200 * np.log2(d['f0'] * SR / 440), flags=dict(w32=d['N'] == 32, interp=d['interp'], vib=d['vib'], glide=d['glide'], arps=d['arps']),
-                    waves=d['waves'], voices=d['voices'], drums=d['drums'], roles=roles, programs=None)
+                    waves=d['waves'], voices=d['voices'], drums=d['drums'], roles=roles, programs=None, **({'output': c['output']} if c.get('output') else {}))
 
     def enc(j, score, *a, raw=False, roles=None):
         if not raw and (score > 1).any():
