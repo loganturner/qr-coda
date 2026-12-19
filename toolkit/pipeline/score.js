@@ -1,4 +1,5 @@
-// Stage: music source -> MIDI file at midi/<id>.mid (committed).
+// Stage: music source -> MIDI file at midi/<id>.mid (committed). Owned by the toolkit; the deck pipeline in
+// print/pipeline imports it.
 //
 // card.score.source:
 //   "mutopia"  path: Mutopia .ly under ftp/ (CC0/PD scores). Compiled with LilyPond inside bubblewrap,
@@ -8,12 +9,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import * as mutopia from '../lib/mutopia.js';
-import * as midi from '../lib/midi.js';
-import { isGap, provenance } from '../lib/deck.js';
+import * as mutopia from './lib/mutopia.js';
+import * as midi from './lib/midi.js';
+import { isGap, provenance } from '../../print/pipeline/lib/deck.js';
+import { here } from './lib/paths.js';
 
 export default {
-  name: 'score', scope: 'card', version: 1, code: ['stages/score.js', 'lib/midi.js'], keys: ['score'],
+  name: 'score', scope: 'card', version: 1, code: here('score.js', 'lib/midi.js', 'lib/mutopia.js'), keys: ['score'],
   describe: 'Music source to MIDI (midi/<id>.mid)',
   gaps(card) {
     const s = card.score || {}, g = [];

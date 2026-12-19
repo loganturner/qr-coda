@@ -1,13 +1,13 @@
-// Stage: check every code against the format spec with format/validator, and read its metadata back
+// Stage (toolkit-owned): check every code against the format spec with format/validator, and read its metadata back
 // with the codec-01 reference decoder (format/ref) to confirm the card says what the code says.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { REPO } from '../lib/deck.js';
-import { splitCode } from '../lib/qr.js';
+import { REPO } from '../../print/pipeline/lib/deck.js';
+import { here, splitCode } from './lib/paths.js';
 
 export default {
-  name: 'validate', scope: 'card', version: 1, code: ['stages/validate.js', 'lib/qr.js'], keys: [],
+  name: 'validate', scope: 'card', version: 1, code: here('validate.js', 'lib/paths.js'), keys: [],
   describe: 'Format validator and reference decode of codes/<id>.uri',
   gaps() { return []; },
   inputs(card, ctx) { return [ctx.p('codes', card.id + '.uri'), path.join(REPO, 'format/validator/validate.js'), path.join(REPO, 'format/ref/decode.js')]; },

@@ -1,7 +1,20 @@
 // Size-targeted lossy score reduction. Usage: optimize in.txt out.txt target_bytes seconds [seed]
 // Every cut is priced from the per-cell bit costs of one context-mixing pass, so thousands of edits cost one pass
 // instead of one pass each. Cut and restore phases alternate; the best score that fits is written.
-#include <bits/stdc++.h>
+#include <vector>
+#include <array>
+#include <map>
+#include <random>
+#include <fstream>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#ifdef _OPENMP
+#define TL thread_local
+#else
+#define TL      // single-threaded builds (WebAssembly)
+#endif
 #include <sys/time.h>
 using namespace std; typedef unsigned u32; typedef vector<int> VI; typedef vector<VI> M;
 const double STEP=.02;
@@ -37,7 +50,7 @@ void snd(const VI&S,int b,int e0,int&e,short*P,char*V,float*A){int s=0,at=0,on=0
 vector<Snd>O,X;vector<float>nor;
 // distortion of one row with channel q replaced by (p,v,a)
 struct Ev{short p;char v,c;float a,w;};vector<vector<Ev>>OE;vector<array<unsigned long long,2>>OB;
-float row(int t,int q,short p,char v,float a){float d=0;static thread_local float ba[128],bb[128];static thread_local char xv[64];static thread_local float xo[64];static thread_local short xq[64];int n=0;static thread_local short ps[64];
+float row(int t,int q,short p,char v,float a){float d=0;static TL float ba[128],bb[128];static TL char xv[64];static TL float xo[64];static TL short xq[64];int n=0;static TL short ps[64];
  // ba: loudest candidate amplitude per pitch; class table for octave credit
  float cl[12]={0};for(int c=0;c<C;c++){short pp=c==q?p:X[c].p[t];float aa=c==q?a:X[c].a[t];xq[c]=pp;xo[c]=aa;xv[c]=c==q?v:X[c].v[t];if(pp){if(ba[pp]<aa)ba[pp]=aa;ps[n++]=pp;if(pp<100&&cl[pp%12]<aa)cl[pp%12]=aa;}}
  for(auto&o:OE[t]){float cr=0;int c=o.c;if(xq[c]==o.p){float b=xo[c];cr=(xv[c]==o.v?1:.85f)*(b>o.a?sqrtf(o.a/b):b/o.a);}if(cr<.6f&&ba[o.p]>0)cr=max(cr,.6f*min(1.f,ba[o.p]/o.a));if(cr<.25f&&o.p<100&&cl[o.p%12]>0)cr=max(cr,.25f*min(1.f,cl[o.p%12]/o.a));d+=o.a*(1-cr)*o.w;}
@@ -57,7 +70,7 @@ int main(int ac,char**av){ifstream f(av[1]);double target=atof(av[3])*8,tl=atof(
  OE.resize(T);OB.assign(T,{0,0});for(int t=0;t<T;t++)for(int c=0;c<C;c++)if(O[c].a[t]>0){OE[t].push_back({O[c].p[t],O[c].v[t],(char)c,O[c].a[t],WT[c][t]});OB[t][O[c].p[t]>>6]|=1ull<<(O[c].p[t]&63);}vector<float>Dr(T);auto dall=[&]{double D=0;
   for(int t=0;t<T;t++){Dr[t]=row(t,0,X[0].p[t],X[0].v[t],X[0].a[t]);D+=Dr[t];}return D;};
  double D=dall();F2 ce,ca,c0,ca0;model(s0,c0,ca0);double B=model(s,ce,ca)*8,t0=now(),best=1e18;M bs=s;double bb=0;
- auto window=[&](int q,int b,int w,const VI&c,int&e){/* returns dD */static thread_local vector<short>P;static thread_local vector<char>V;static thread_local vector<float>A;P.resize(T);V.resize(T);A.resize(T);
+ auto window=[&](int q,int b,int w,const VI&c,int&e){/* returns dD */static TL vector<short>P;static TL vector<char>V;static TL vector<float>A;P.resize(T);V.resize(T);A.resize(T);
   snd(c,b,w,e,P.data(),V.data(),A.data());double d=0;for(int t=b;t<e;t++)if(P[t-b]!=X[q].p[t]||A[t-b]!=X[q].a[t]||V[t-b]!=X[q].v[t])d+=row(t,q,P[t-b],V[t-b],A[t-b])-Dr[t];return d;};
  auto apply=[&](Mv&m){for(int t=m.b;t<m.e;t++)s[m.q][t+PAD]=m.c[t-m.b];};
  fprintf(stderr,"start %.0f bytes, target %.0f, loss %.1f\n",B/8,target/8,D);int cyc=0,stale=0;const double B0=B;const M sB=s;double eff=.8;double ef[32];for(double&x:ef)x=.7;struct Dn{int ty,q,b,e;double sv,lc;};vector<Dn>done;
@@ -65,7 +78,7 @@ int main(int ac,char**av){ifstream f(av[1]);double target=atof(av[3])*8,tl=atof(
   #pragma omp parallel for schedule(dynamic)
   for(int q=0;q<C;q++){mt19937 rg(rng()+q*7919);uniform_real_distribution<float>un(-jit,jit),un01(0,1);VI W(s[q]);
    for(int sz:{128,64,32,16,8,4,2,1}){if(hard>1.4&&sz<16)break;if(hard>1.12&&sz<4)break;float keep=sz>=32?1:sz>=16?.6:sz>=8?.35:sz>=4?.2:.12;for(int b=0;b<T;b+=sz){if(keep<1&&un01(rg)>keep)continue;int w=min(T,b+sz);bool any=false,off=false,pin=false;double c=0,cat=0;int nn=0;for(int t=b;t<w;t++){int y=s[q][t+PAD];any|=y>0;off|=y==1;nn+=y>1;c+=ce[q][t];cat+=ca[q][t];pin|=PIN[q][t];}
-    if(!any||pin)continue;Mv bst;bst.r=1e9;int cls=min(7,(int)__lg(sz)),kind=0;
+    if(!any||pin)continue;Mv bst;bst.r=1e9;int cls=min(7,(31-__builtin_clz(sz))),kind=0;
     auto tr=[&](double sv0){double sv=sv0*ef[cls*4+kind];if(sv<=.2)return;int e;double d=window(q,b,w,W,e);float r=max(d,1e-3)/sv*exp(un(rg));if(d<-.01)r=-1;if(r<bst.r)bst={(float)d,(float)sv,r,q,b,w,VI(W.begin()+b+PAD,W.begin()+w+PAD),cls*4+kind};};
     auto rst=[&]{for(int t=b;t<w;t++)W[t+PAD]=s[q][t+PAD];};
     double z=.03*(w-b);kind=0;

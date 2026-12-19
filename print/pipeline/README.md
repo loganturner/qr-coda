@@ -15,7 +15,7 @@ typefaces) are gaps in `deck.json` that an agent fills by following `SKILL.md`.
 | Stage | In | Out | Notes |
 |---|---|---|---|
 | `score` | Mutopia .ly or a MIDI file | `midi/<id>.mid` | LilyPond in bubblewrap; `unfold`, `bpm` |
-| `encode` | MIDI | `codes/<id>.uri` | wraps `toolkit/encoders/midi-to-qr` (Python, toolkit-owned); grid auto-picked from MIDI timing |
+| `encode` | MIDI | `codes/<id>.uri` | `toolkit/encoders/midi-to-qr` in process; grid auto-picked from MIDI timing |
 | `validate` | code | - | `format/validator` + `format/ref` metadata read-back |
 | `portrait` | Commons title or file | `portraits/<id>.jpg`, `.mask.png` | Commons thumbnails only; mask via `lib/mask.js` (rembg's U²-Net models on onnxruntime-web, WebAssembly) |
 | `art` | portrait | `build/art/<id>.png` | CLAHE, unsharp, Atkinson (or other) error diffusion, in JS |
@@ -47,12 +47,13 @@ Layouts are separate (`layouts/index.js`): a card layout (size, margins, namepla
 
 Node 20+ and `npm install` (qrcode, fontkit, resvg, pdf-lib, sharp, mupdf, zxing-wasm, onnxruntime-web). External tools,
 only for the stages that need them: `lilypond` + `convert-ly` + `bwrap` (score, from Mutopia), `git`
-(Mutopia checkout, cached in `~/.cache/qr-coda/mutopia` or `$MUTOPIA_DIR`), Python with the toolkit's
-midi-to-qr setup (encode).
+(Mutopia checkout, cached in `~/.cache/qr-coda/mutopia` or `$MUTOPIA_DIR`). The music stages need
+`npm install` in `toolkit/` too.
 
 Portrait masks (only when a card has `mask: "auto"` and no committed mask) download the model once, about
 175 MB, from rembg's GitHub release into `$QRCODA_MODELS`, else `$U2NET_HOME`, else `~/.u2net` (rembg's
 cache, so an existing download is reused). The file is checked against a pinned SHA-256. Masks match
 rembg's within about 1 gray level on average (edges differ slightly from resampling); ~5 s each.
 
-Still in Python: the encoder, owned by the toolkit, which is porting it to JS.
+The music stages (`score`, `encode`, `validate`) are owned by the toolkit and live in `toolkit/pipeline/`;
+`cli.js` imports them from there.

@@ -1,0 +1,13 @@
+{
+  "name": "qr-coda-toolkit",
+  "private": true,
+  "type": "module",
+  "description": "Encoders that turn existing music into QR Coda codes (format v1, codec 01).",
+  "bin": { "midi2qr": "./encoders/midi-to-qr/midi2qr.js" },
+  "scripts": { "test": "node --test test/*.test.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "zxing-wasm": "^3.1.9"
+  }
+}
