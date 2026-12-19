@@ -31,6 +31,5 @@ Contexts are stored as 64-bit FNV-1a hashes of their JavaScript array-to-string 
 open-addressing table of 2^21 slots. That is twice the cap, so a probe always finds a free slot.
 The key strings are built with snprintf, which is slow; a device build would hash the key parts directly.
 
-Bagatelle 0.2 (2026-12-19) added vibrato depth per voice, a programs mode and GM drum keys. The
-port reads them, but the test cards were still in the 0.1 layout when it was updated, and they don't
-use those fields, so the new fields are untested until the fixtures are regenerated.
+Bagatelle 0.2 (2026-12-19) added vibrato depth per voice, a programs mode and GM drum keys.
+`features-0.2` uses all of them, and the port matches the reference on it.
