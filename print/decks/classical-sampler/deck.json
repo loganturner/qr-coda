@@ -21,10 +21,10 @@
       },
       "portrait": {
         "commons": "File:Henry Purcell by John Closterman.jpg",
-        "mask": "none",
+        "mask": "oval",
         "crop": [
-          0.12,
-          0.05,
+          0.25,
+          0.08,
           0.85
         ],
         "mirror": false,
@@ -51,9 +51,9 @@
         "commons": "File:Johann Sebastian Bach.jpg",
         "mask": "auto",
         "crop": [
-          0.15,
-          0.0,
-          0.85
+          0.2,
+          0.06,
+          0.72
         ],
         "mirror": true
       },
@@ -78,11 +78,11 @@
         "commons": "File:George Frideric Handel by Balthasar Denner.jpg",
         "mask": "auto",
         "crop": [
-          0.2,
-          0.0,
-          0.8
+          0.17,
+          0.02,
+          0.65
         ],
-        "mirror": false
+        "mirror": true
       },
       "type": {
         "file": "librecaslontext/LibreCaslonText[wght].ttf",
@@ -107,9 +107,9 @@
         "commons": "File:Wolfgang-amadeus-mozart 1.jpg",
         "mask": "auto",
         "crop": [
-          0.15,
-          0.02,
-          0.85
+          0.12,
+          0.04,
+          0.76
         ],
         "mirror": true
       },
@@ -135,11 +135,11 @@
         "commons": "File:Joseph Karl Stieler's Beethoven mit dem Manuskript der Missa solemnis.jpg",
         "mask": "auto",
         "crop": [
-          0.3,
+          0.24,
           0.0,
-          0.85
+          0.76
         ],
-        "mirror": true
+        "mirror": false
       },
       "type": {
         "file": "bodonimoda/BodoniModa[opsz,wght].ttf",
@@ -164,11 +164,11 @@
         "commons": "File:Frederic Chopin photo.jpeg",
         "mask": "auto",
         "crop": [
-          0.12,
-          0.0,
-          0.88
+          0.22,
+          0.02,
+          0.72
         ],
-        "mirror": false
+        "mirror": true
       },
       "type": {
         "file": "gfsdidot/GFSDidot-Regular.ttf"
@@ -191,9 +191,9 @@
         "commons": "File:Edvard Grieg (1888) by Elliot and Fry - 02.jpg",
         "mask": "auto",
         "crop": [
-          0.05,
-          0.0,
-          0.95
+          0.12,
+          0.04,
+          0.85
         ],
         "mirror": false
       },
@@ -219,11 +219,19 @@
         "commons": "File:Tchaikovsky by Reutlinger (cropped).jpg",
         "mask": "auto",
         "crop": [
-          0.15,
-          0.1,
-          0.95
+          0.2,
+          0.08,
+          0.8
         ],
-        "mirror": false
+        "mirror": false,
+        "maskModel": "isnet-general-use",
+        "clahe": 1,
+        "gamma": 0.9,
+        "kernel": "jarvis",
+        "contrast": [
+          2,
+          98
+        ]
       },
       "type": {
         "file": "oldstandardtt/OldStandard-Regular.ttf"
@@ -247,11 +255,12 @@
         "commons": "File:Ericsatie.jpg",
         "mask": "auto",
         "crop": [
-          0.1,
-          0.1,
-          0.85
+          0.2,
+          0.04,
+          0.86
         ],
-        "mirror": false
+        "mirror": true,
+        "gamma": 1.3
       },
       "type": {
         "file": "federo/Federo-Regular.ttf"
@@ -274,11 +283,11 @@
         "commons": "File:John Philip Sousa.jpg",
         "mask": "auto",
         "crop": [
+          0.26,
           0.1,
-          0.0,
-          0.9
+          0.74
         ],
-        "mirror": false
+        "mirror": true
       },
       "type": {
         "file": "rye/Rye-Regular.ttf"
@@ -301,12 +310,20 @@
         "commons": "File:Scott Joplin.jpg",
         "mask": "auto",
         "crop": [
+          0.28,
           0.1,
-          0.02,
-          0.9
+          0.73
         ],
-        "mirror": false,
-        "maskModel": "u2net"
+        "mirror": true,
+        "maskModel": "u2net",
+        "maskAdd": [
+          [
+            0.336,
+            0.35,
+            0.04,
+            0.055
+          ]
+        ]
       },
       "type": {
         "file": "elsie/Elsie-Regular.ttf"
@@ -330,9 +347,9 @@
         "commons": "File:Claude Debussy ca 1908, foto av Félix Nadar.jpg",
         "mask": "auto",
         "crop": [
-          0.15,
-          0.02,
-          0.92
+          0.14,
+          0.04,
+          0.8
         ],
         "mirror": true
       },

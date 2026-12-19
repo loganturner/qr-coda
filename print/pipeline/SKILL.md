@@ -51,13 +51,16 @@ for art; the credits note it.
 **Mask (`portrait.mask`).** `"auto"` removes the background (U²-Net, in-process; same models as rembg). Use `"none"` (oval vignette) when the
 background is a dark painted field the sitter's clothes merge into; look at `masks.png` (background shows
 light gray) and switch if the mask cut off hair, a face edge or kept the background. `maskModel: "u2net"` or
-`"isnet-general-use"` sometimes does better on old prints.
+`"isnet-general-use"` sometimes does better on old prints. If the mask clips an ear or hair, add it back with
+`maskAdd: [[cx, cy, rx, ry]]` (ellipses in source-image fractions). `"oval"` keeps the whole picture
+inside a crisp oval frame, for painted portraits whose background can't be separated.
 
 **Crop (`portrait.crop`).** `[left, top, right]` as fractions of the image; the bottom follows from the art
-box's aspect (156 x 204 px). Frame head and shoulders with the eyes about 40% down; leave a little air
-above the hair. If the head looks small in `art.png`, narrow left/right. Tone knobs if a face goes muddy:
+box's aspect. Pixels are one code module, so the art is only 66-78 pixels wide: frame the head closely
+(face about half the width), with a little collar and air above the hair. If the head looks small in `art.png`, narrow left/right. Tone knobs if a face goes muddy:
 `gamma` (below 1 lightens), `white` (highlight cap, default 0.86), `clahe` (local contrast, default 2),
-`kernel` (`atkinson` default; `stucki`/`jarvis` for softer mid-tones).
+`kernel` (`atkinson` default; `stucki`/`jarvis` for softer mid-tones), `contrast` (stretch percentiles,
+default `[0.5, 99.5]`; `[2, 98]` helps faded photographs).
 
 **Typeface (`type`).** From the composer's time and place, legible at 6-10 pt in black on a home printer.
 Fonts live in `print/pipeline/fonts/<family>/` with their OFL.txt and an entry in `fonts/FONTS.json`

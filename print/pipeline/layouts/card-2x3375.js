@@ -9,7 +9,7 @@
 // - One unprinted margin M runs around the card and between nameplate and code; the code's quiet zone
 //   (>= 4 modules) is inside its box, so the nameplate never reaches it.
 // - Nameplate: period typeface on the left (composer, rule, title, note), portrait on the right.
-// - Strip under the nameplate: scan steps, card number, format version.
+// - Strip under the nameplate: scan steps; on the right the site name and "Draft <format version>".
 import fs from 'node:fs';
 import path from 'node:path';
 import { Bitmap } from '../lib/raster.js';
@@ -19,12 +19,23 @@ import { qrMatrix } from '../lib/qr.js';
 export const DPI = 600, W = 1200, H = 2025, M = 92, BOX = 1016;
 export const NP = H - 3 * M - BOX;            // nameplate height, 733
 export const STRIP = 96;
-export const PX = 3;                           // dots per portrait pixel (200 dpi)
+export const PX = 3;                           // legacy default; portraits now use moduleDots() per card
 export const ART_W = 156 * PX, ART_H = 204 * PX;
 export const GAP = 44;
 export const MAX_MODULE = 7, MIN_MODULE = 6;
-export const INSTRUCTIONS = ['To play offline: take a photo of the code, open the', 'photo, long-press the code, Copy, paste into Safari.'];
+// Logan's wording (2026-12-19), broken to clear the right-hand column.
+export const INSTRUCTIONS = ['Take a photo, then copy the QR code data and paste', 'into your browser\u2019s URL bar. No Internet needed.'];
+export const SITE = 'qr-coda.net';
 export const UI_FONT = { file: 'sourcesans3/SourceSans3[wght].ttf', wght: 500 };
+
+// Code size and position for a payload: modules are a whole number of dots (see the header).
+export function codePlacement(text) {
+  const q = qrMatrix(text), dots = Math.max(MIN_MODULE, Math.min(MAX_MODULE, Math.floor(BOX / q.size))), size = q.size * dots;
+  return { q, dots, size, qx: M + Math.floor((BOX - size) / 2), qy: H - M - BOX + Math.floor((BOX - size) / 2) };
+}
+// Portrait pixels are one code module (Logan, 2026-12-19): the art and the code share one dot grid.
+export const moduleDots = (text) => codePlacement(text).dots;
+const codeText = (ctx, card) => fs.readFileSync(ctx.p('codes', card.id + '.uri'), 'utf8').trim();
 
 // Where the code box sits on the card (for verification crops).
 export const codeArea = () => ({ x: 0, y: H - 2 * M - BOX, w: W, h: BOX + 2 * M });
@@ -55,12 +66,12 @@ export function textBlock(ctx, card) {
 export function compose(ctx, card, number, total) {
   const card_ = new Bitmap(W, H);
   // code
-  const text = fs.readFileSync(ctx.p('codes', card.id + '.uri'), 'utf8').trim();
-  const q = qrMatrix(text), dots = Math.max(MIN_MODULE, Math.min(MAX_MODULE, Math.floor(BOX / q.size))), size = q.size * dots;
-  const qx = M + Math.floor((BOX - size) / 2), qy = H - M - BOX + Math.floor((BOX - size) / 2);
+  const { q, dots, size, qx, qy } = codePlacement(codeText(ctx, card));
   card_.blit(Bitmap.fromInk(q.data, q.size, q.size, dots), qx, qy);
-  // portrait
-  card_.blit(ctx.art(card.id), M + BOX - ART_W, M);
+  // portrait: right-aligned in the art box, snapped onto the code's module grid
+  const art = ctx.art(card.id), mod = (v) => ((v % dots) + dots) % dots;
+  let ax = M + BOX - art.w; ax -= mod(ax - qx);
+  card_.blit(art, ax, M + mod(qy - M));
   // text
   const tb = textBlock(ctx, card), paths = [];
   let y = M + Math.max(0, (ART_H - tb.total) / 2);
@@ -71,8 +82,8 @@ export function compose(ctx, card, number, total) {
   }
   const ui = fontOf(ctx, UI_FONT), uiBold = fontOf(ctx, { ...UI_FONT, wght: 700 }), sy = M + NP - STRIP;
   INSTRUCTIONS.forEach((l, i) => paths.push(linePath(ui, l, 37, M, sy + 38 + i * 44)));
-  paths.push(linePath(ui, `${number}/${total}`, 37, M + BOX, sy + 38, 'right'));
-  paths.push(linePath(uiBold, ctx.deck.format, 37, M + BOX, sy + 82, 'right'));
+  paths.push(linePath(ui, SITE, 37, M + BOX, sy + 38, 'right'));
+  paths.push(linePath(uiBold, `Draft ${ctx.deck.format}`, 37, M + BOX, sy + 82, 'right'));
   card_.blit(rasterize(paths, W, H), 0, 0, 'darken');
   return { bitmap: card_.threshold(), meta: { version: q.version, moduleDots: dots, codeMm: +(size / DPI * 25.4).toFixed(1), quietModules: +(((BOX - size) / 2 + M) / dots).toFixed(1) } };
 }
