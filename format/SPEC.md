@@ -117,6 +117,16 @@ Logan tested probe pages on an iPhone; the pages and results are in `tests/media
 - Jumping back to a loop point on the element's `ended` event leaves about 0.5 s of silence and confuses the iOS display, so players MUST NOT do that.
 - Web Audio note: `loopStart` has no effect unless `loopEnd` is also set (non-zero). Players that honor the song's loop point MUST set both.
 
+### 3.6 Default page layout
+
+A card with no applet SHOULD use this page (Logan, 2026-12-19):
+
+1. The song title as a heading, with the artist and any deck/card number below it (section 5).
+2. For element output (3.5), the browser's native audio player: an audio element with `controls`, added to the page once the song is rendered. Its own play button supplies the tap that browsers require, so the page needs no Play/Pause/Restart buttons of its own. Players SHOULD render on load and show short status text (such as "rendering") until the element is ready.
+3. For Web Audio output, the same heading, plus a play/pause button, since Web Audio has no native control.
+
+Pages SHOULD NOT add other UI or styling unless the card carries an applet.
+
 ## 4. Guarantees every codec keeps
 
 These keep printed cards playable by future players: a Swift app, a C or microcontroller jukebox, the site.
