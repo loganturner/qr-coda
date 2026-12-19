@@ -1,4 +1,4 @@
-// Experimental C port of format/ref/decode.js: codec 01 settings and score streams.
+// Experimental C port of format/ref/decode.js: package draft 0.7 header and metadata, Bagatelle 0.1 settings and score.
 // Purpose: check that a non-JS decoder can match the reference bit for bit, and measure its state.
 // Contexts are kept as 64-bit FNV-1a hashes of the JavaScript array-to-string key (SPEC 6a), not as strings.
 // Usage: dec <file holding a code>   prints the score cells, one per line (channel-major), and stats on stderr.
@@ -11,13 +11,24 @@
 #include <time.h>
 typedef struct { uint64_t k; double p; uint8_t n, used; } Ent;
 static Ent *H; static size_t HN, HC; static const char *D; static size_t DL;
+// SPEC 9a caps: at most 2^20 entries (contexts plus mixer weights) per stream, 2^20 decisions per payload.
+#ifndef MAX_ENTRIES
+#define MAX_ENTRIES 1048576
+#endif
+#ifndef MAX_DECISIONS
+#define MAX_DECISIONS 1048576
+#endif
+static unsigned long decisions;
+static void fail(const char *why){ fprintf(stderr,"rejected: %s\n",why); exit(2); }
 static uint64_t fnv(const char *s, size_t n){ uint64_t h=1469598103934665603ULL; for(size_t i=0;i<n;i++){h^=(uint8_t)s[i]; h*=1099511628211ULL;} return h?h:1; }
 static Ent *get(const char *s, size_t n, double p0){ uint64_t k=fnv(s,n); size_t i=k&(HC-1);
-  while(H[i].used){ if(H[i].k==k) return &H[i]; i=(i+1)&(HC-1);} H[i].used=1;H[i].k=k;H[i].p=p0;H[i].n=0;HN++; return &H[i]; }
+  while(H[i].used){ if(H[i].k==k) return &H[i]; i=(i+1)&(HC-1);} if(HN>=MAX_ENTRIES) fail("too many contexts in a stream"); H[i].used=1;H[i].k=k;H[i].p=p0;H[i].n=0;HN++; return &H[i]; }
 typedef struct { double v,r; size_t p; } St;
 #define MAXC 16
 // a context value is pre-rendered as text (JS array-to-string)
 static int B(St *st, char ctx[][512], int nc, long j, const char *u){
+  if(++decisions>MAX_DECISIONS) fail("too many binary decisions");
+  if(st->p>DL+6) fail("stream ran past the end of the digits");
   Ent *a[MAXC], *w[MAXC]; double x[MAXC], d=0; char key[600];
   for(int i=0;i<nc;i++){ int n=snprintf(key,600,"%d,%ld,%s",i,j,ctx[i]); a[i]=get(key,n,0.5);
     n=snprintf(key,600,"%d,%s,%d",i,u,a[i]->n); w[i]=get(key,n,0.2); x[i]=log(a[i]->p/(1-a[i]->p)); d+=x[i]*w[i]->p; }
@@ -28,19 +39,39 @@ static int B(St *st, char ctx[][512], int nc, long j, const char *u){
   return b; }
 static St S0; static char C1[1][512];
 static long f(int wd){ long y=1, lim=1L<<wd; while(y<lim){ snprintf(C1[0],512,"%d",wd); y+=y+B(&S0,C1,1,y,"0.6"); } return y-lim; }
+static void ext(void){ if(f(1)) for(long n=f(4);n--;){ f(8); for(long k=f(8);k--;) f(8); } }
 // append a list of ints (with "undefined" as empty) to buf
 static char *cat(char *o, const long *v, const char *def, int n, int *first){ for(int i=0;i<n;i++){ if(!*first) *o++=','; *first=0; if(def[i]) o+=sprintf(o,"%ld",v[i]); } *o=0; return o; }
 int main(int argc,char**argv){
   FILE *fp=fopen(argv[1],"rb"); static char buf[20000]; size_t n=fread(buf,1,sizeof buf-1,fp); buf[n]=0;
   char *m=strstr(buf,"'id=N%3E"); D=m+8; DL=0; while(D[DL]>='0'&&D[DL]<='9') DL++;
-  HC=1<<21; H=calloc(HC,sizeof(Ent)); clock_t t0=clock();
+  HC=1<<21;   /* twice MAX_ENTRIES, so a probe always finds a free slot */ H=calloc(HC,sizeof(Ent)); clock_t t0=clock();
+  if(DL<19) fail("payload shorter than the 19-digit header");
+  if(D[0]!='1'||D[1]!='0'||D[2]!='1') fail("package or codec version this decoder doesn't know");
   int S=atoi((char[]){D[4],D[5],D[6],D[7],D[8],0});
-  S0=(St){0,1,14};
-  long has=f(4); if(has&8){long L=f(6); while(L--) f(7);} if(has&4){long L=f(6); while(L--) f(7);} if(has&2) f(10); if(has&1) f(10);
-  long C=f(5)+1, T=f(16), nr=f(8); for(long i=0;i<nr;i++){f(16);f(5);f(20);f(16);} f(1);f(16);f(10);f(12);
-  long fl=f(5); int N=(fl&16)?32:16; long nw=f(4); for(long i=0;i<nw*N;i++) f(4);
-  long nv=f(5); for(long i=0;i<nv;i++){f(4);f(4); if(fl&1){f(6);f(6);}} long nd=f(5); for(long i=0;i<nd*5;i++) f(4);
+  S0=(St){0,1,19};
+  // package metadata block (SPEC 5)
+  long has=f(4);
+  for(int s2=0;s2<2;s2++) if(has&(8>>s2)){ long L=f(6); while(L--){ long cu=f(7); if(cu==127){ long cp=f(21); if(cp>0x10ffff||(cp>=0xd800&&cp<=0xdfff)) fail("metadata names an invalid Unicode scalar"); } else if(cu<32) fail("metadata has a control character"); } }
+  if(has&2) f(10); if(has&1) f(10);
+  ext();
+  // Bagatelle settings (BAGATELLE 2)
+  long C=f(5)+1, T=f(16), nr=f(8), rows=0; static long R[256][4];
+  for(long i=0;i<nr;i++){ R[i][0]=f(16);R[i][1]=f(5);R[i][2]=f(20); long e=f(16); R[i][3]=e>=32768?e-65536:e; rows+=R[i][0]; }
+  long lp=f(1), lrow=f(16), gain=f(10); f(12);
+  long fl=f(5); int N=(fl&16)?32:16; long nw=f(4), wmax=0; for(long i=0;i<nw*N;i++){ long x=f(4); if(x>wmax) wmax=x; }
+  long nv=f(5), vbad=0; for(long i=0;i<nv;i++){ long wv=f(4), dc=f(4); if(wv>=nw||dc>9) vbad=1; if(fl&1){ if(f(6)>35) vbad=1; if(f(6)>35) vbad=1; } }
+  long nd=f(5), dmax=0; for(long i=0;i<nd*5;i++){ long x=f(4); if(x>dmax) dmax=x; }
   for(long q=0;q<C;q++) f(3); if(f(1)) for(long i=0;i<nv;i++) f(7);
+  ext();
+  // ranges, checked before the score is decoded (same order and rules as format/ref/decode.js checkSettings)
+  int bad=0;
+  if(C*T>MAX_DECISIONS) bad=1; if(T<1) bad=1; if(!nr||rows!=T) bad=1;
+  for(long i=0;i<nr&&!bad;i++){ long n=R[i][0]; double fst=R[i][2]/256.0, lst=(R[i][2]+(n-1)*R[i][3])/256.0; if(n && (fmin(fst,lst)<1||fmax(fst,lst)>=4096)) bad=1; }
+  if(!bad){ double E=0; for(long i=0;i<nr;i++){ double d=R[i][2]/256.0; for(long j=0;j<R[i][0];j++,d+=R[i][3]/256.0) for(long z=R[i][1];z--;) E+=d; } if(floor(E)+9>33554432.0) bad=1; }
+  if(lp? lrow>=T : lrow!=0) bad=1;
+  if(nw>10||wmax>9||nv>16||vbad||nd>28||dmax>9||gain<1) bad=1;
+  if(bad) fail("settings out of range");
   size_t setEntries=HN; memset(H,0,HC*sizeof(Ent)); HN=0;
   int Q=8; while(Q<8*nv) Q*=2;
   St st={0,1,(size_t)S}; long *Sc=calloc(C*T,sizeof(long)); long *l=malloc(sizeof(long)*(T+1)); static char X[14][512];
@@ -75,6 +106,7 @@ int main(int argc,char**argv){
       }
       e[t]=y;
     } }
+  for(long i=0;i<C*T;i++){ long c=Sc[i], n=c&127; if((n>=2&&n<=99&&(c>>10)>=nv)||(n>=100&&n-100>=nd)) fail("a score cell names a voice or drum that isn't in the settings"); }
   double secs=(double)(clock()-t0)/CLOCKS_PER_SEC;
   fprintf(stderr,"C %ld T %ld settingsCtx %zu scoreCtx %zu time %.2fs\n",C,T,setEntries,HN,secs);
   for(long i=0;i<C*T;i++) printf("%ld\n",Sc[i]); return 0; }
