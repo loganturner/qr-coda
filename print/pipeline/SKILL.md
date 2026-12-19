@@ -12,7 +12,7 @@ sheets, and iterate.
 
 ## Loop
 
-1. `node cli.js new ../decks/<deck> --name "<Deck name>" --format v0.6 --cards id1,id2,...` (or edit an existing deck.json).
+1. `node cli.js new ../decks/<deck> --name "<Deck name>" --format v0.7 --cards id1,id2,...` (or edit an existing deck.json).
    Every judgment field starts as `"?"`.
 2. `node cli.js gaps ../decks/<deck>`: each line names the card, field and what to decide. Fill them in.
 3. `node cli.js build ../decks/<deck>`: runs only what changed. A build stops with exit code 2 while gaps remain.
@@ -76,5 +76,5 @@ work and year. Use a no-break space (`\u00a0`) to keep words like "E minor" toge
 ## Rules that are not judgment calls
 
 Every printed code works offline (no URL codes); every card shows the format version (`deck.format`, e.g.
-"v0.6") while the spec is pre-1.0; codes must decode from the PDF (`verify`); third-party non-free material
+"v0.7") while the spec is pre-1.0; codes must decode from the PDF (`verify`); third-party non-free material
 never goes in a deck (use a `nonfree/` folder, which is gitignored).

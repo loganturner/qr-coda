@@ -1,6 +1,6 @@
 {
   "name": "Classical sampler",
-  "format": "v0.6",
+  "format": "v0.7",
   "layout": "card-2x3.375",
   "sheet": "letter-4x3",
   "pdf": "classical-sampler.pdf",
