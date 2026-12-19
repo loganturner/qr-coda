@@ -125,7 +125,7 @@ A card with no applet SHOULD use this page (Logan, 2026-12-19):
 2. For element output (3.5), the browser's native audio player: an audio element with `controls`, added to the page once the song is rendered. Its own play button supplies the tap that browsers require, so the page needs no Play/Pause/Restart buttons of its own. Players SHOULD render on load and show short status text (such as "rendering") until the element is ready.
 3. For Web Audio output, the same heading, plus a play/pause button, since Web Audio has no native control.
 
-Pages SHOULD NOT add other UI or styling unless the card carries an applet. One exception: pages MAY scale the body (the current player uses `zoom`, supported in Safari, Chrome and Firefox 126+) so phones show readable text and controls. A viewport meta tag would do the same in the uncompressed head and cost more.
+Pages SHOULD NOT add other UI or styling unless the card carries an applet. One exception: pages SHOULD add a viewport meta tag with `width=device-width` from the player (for example via `document.head.innerHTML`, inside the compressed player rather than the uncompressed head), so phones show readable text and full-size native controls. CSS `zoom` on the body is not allowed: on iOS Safari it clips the native audio controls to a small box (Logan's iPhone, 2026-12-19).
 
 ## 4. Guarantees every codec keeps
 
