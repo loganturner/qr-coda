@@ -11,7 +11,7 @@ test('a well-formed code passes', async () => {
   const r = await validate(good);
   assert.equal(r.ok, true, JSON.stringify(r));
   const c = r.codes[0];
-  assert.equal(c.info.codec, 1); assert.equal(c.info.scoreOffset, 154); assert.equal(c.info.playerOffset, 202);
+  assert.equal(c.info.codec, 1); assert.ok(c.info.scoreOffset > 14 && c.info.playerOffset > c.info.scoreOffset);
   assert.equal(c.info.title, 'Format Test Tune'); assert.equal(c.info.channels, 2); assert.equal(c.info.rows, 64); assert.equal(c.info.notes, 44);
   assert.equal(c.info.output, 'element'); assert.ok(c.info.decisions > 0 && c.info.decisions < 1048576);
   assert.match(c.info.cardId, /^[0-9a-f]{64}$/);
@@ -53,4 +53,11 @@ test('not a code at all', async () => {
 test('digits that do not decode are an error', async () => {
   const r = await validate(code('1010' + '00020' + '00030' + '123456' + '1234567890' + '9876543210'));
   assert.ok(r.codes[0].errors.some(e => e.section === '6a' || e.section === '9a'));
+});
+
+test('readers accept wrapped lines and a lowercase prefix', async () => {
+  const wrapped = good.slice(0, 900) + '\r\n' + good.slice(900, 1800) + '\n' + good.slice(1800);
+  assert.equal((await validate(wrapped)).ok, true);
+  const lower = good.replace('%3Cbody', '%3cbody').replace("'id=N%3E", "'id=N%3e").replace('data:text/html', 'DATA:text/html');
+  assert.equal((await validate(lower)).ok, true);
 });

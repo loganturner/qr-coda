@@ -1,4 +1,5 @@
-// QR Coda codec 01 reference decoder (SPEC.md sections 2 and 6a). Plain ES2020, no eval, no dependencies.
+// QR Coda codec 01 reference decoder (SPEC.md sections 2, 6a and 9a). Plain ES2020, no eval, no dependencies.
+// Stops with an error the moment a card breaks a range or a 9a cap; it never hangs on hostile input.
 // Reads the settings and score streams of a payload without running any of the card's code.
 //   decodePayload(digits[, {playerLength}]) -> { header, meta, settings, score, lengthSamples, player? }
 
@@ -10,7 +11,11 @@ const P = { lr: 0.01, lim: 3, ad: 1.1, w0: 0.2, eps: 0.005 };   // codec 01 mode
 export const LIMITS = { entries: 1048576, decisions: 1048576 };   // SPEC 9a
 export function Stream(D, start, budget) {
   const M = new Map(); let v = 0, r = 1, p = start;
-  const get = (k, f) => { const s = String(k); let o = M.get(s); if (o === undefined) M.set(s, o = f()); return o; };
+  const get = (k, f) => {
+    const s = String(k); let o = M.get(s);
+    if (o === undefined) { M.set(s, o = f()); if (budget && M.size > LIMITS.entries) throw Object.assign(Error(`a stream needs more than ${LIMITS.entries} contexts (SPEC 9a)`), { limit: 'entries' }); }
+    return o;
+  };
   this.B = (c, j, u) => {
     if (budget && ++budget.decisions > budget.max) throw Object.assign(Error(`more than ${budget.max} binary decisions (SPEC 9a)`), { limit: 'decisions' });
     if (p > D.length + 6) throw Object.assign(Error('stream ran past the end of the digits'), { limit: 'overrun' });
@@ -73,7 +78,43 @@ function readScore(st, C, T, nVoices) {
 export function lengthSamples(runs) {
   let E = 0;
   for (const [n, k, d0, e] of runs) for (let i = 0, d = d0 / 256; i < n; i++, d += e / 256) for (let z = k; z--;) E += d;
-  return (E | 0) + 9;
+  return Math.floor(E) + 9;
+}
+
+// Codec 01 ranges (SPEC 6a). Returns a list of violations; any violation makes the card invalid.
+export const MAX_LENGTH = 2 ** 25;   // samples, about 12.7 minutes
+export function checkSettings(s) {
+  const bad = [], v = (rule, msg) => bad.push({ rule, message: msg });
+  if (s.C * s.T > LIMITS.decisions) v('size', `C x T = ${s.C * s.T} cells; at most ${LIMITS.decisions}`);
+  if (s.T < 1) v('rows', 'the score has no rows');
+  const rows = s.runs.reduce((a, x) => a + x[0], 0);
+  if (!s.runs.length || rows !== s.T) v('runs', `tempo runs cover ${rows} rows; the score has ${s.T}`);
+  for (const [n, , d0, e] of s.runs) {   // samples per tick on every row in [1, 4096)
+    const first = d0 / 256, last = (d0 + (n - 1) * e) / 256;
+    if (n && (Math.min(first, last) < 1 || Math.max(first, last) >= 4096)) { v('tempo', `samples per tick leaves [1, 4096) in a run (${first} to ${last})`); break; }
+  }
+  if (!bad.length) { const L = lengthSamples(s.runs); if (L > MAX_LENGTH) v('length', `${L} samples; at most ${MAX_LENGTH}`); }
+  if (s.loop[0] ? s.loop[1] >= s.T : s.loop[1] !== 0) v('loop', `loop row ${s.loop[1]} is invalid`);
+  if (s.waves.length > 10) v('waves', `${s.waves.length} waves; at most 10`);
+  if (s.waves.some(w => w.some(x => x > 9))) v('wave-digit', 'a wave point is over 9');
+  if (s.voices.length > 16) v('voices', `${s.voices.length} voices; at most 16`);
+  if (s.voices.some(x => x[0] >= s.waves.length)) v('voice-wave', 'a voice names a wave that is not in the settings');
+  if (s.voices.some(x => x[1] > 9)) v('voice-decay', 'a voice decay is over 9');
+  if (s.voices.some(x => x.slice(2).some(a => a > 35))) v('voice-arp', 'an arpeggio step is over 35');
+  if (s.drums.length > 28) v('drums', `${s.drums.length} drums; at most 28`);
+  if (s.drums.some(d => d.some(x => x > 9))) v('drum-digit', 'a drum digit is over 9');
+  if (s.programs && s.programs.length !== s.voices.length) v('programs', 'program count differs from voice count');
+  return bad;
+}
+
+// Score cell rules (SPEC 6a): 0 nothing, 1 note off, 2-99 a pitch on voice (c >> 10), 100-127 drum (n - 100).
+export function checkScore(score, s) {
+  for (let q = 0; q < score.length; q++) for (let t = 0; t < score[q].length; t++) {
+    const c = score[q][t], n = c & 127;
+    if (n >= 2 && n <= 99 && (c >> 10) >= s.voices.length) return [{ rule: 'cell-voice', message: `channel ${q} row ${t}: voice ${c >> 10} is not in the settings` }];
+    if (n >= 100 && n - 100 >= s.drums.length) return [{ rule: 'cell-drum', message: `channel ${q} row ${t}: drum ${n - 100} is not in the settings` }];
+  }
+  return [];
 }
 
 // Player text (7 bits a character, order-3 contexts). Its length is not in the payload; pass it if known.
@@ -92,7 +133,11 @@ export function decodePayload(D, opts = {}) {
   if (header.V !== 1 || header.C !== 1) throw Error(`envelope ${header.V}, codec ${header.C} not supported by this decoder`);
   const budget = opts.budget === false ? null : { decisions: 0, max: LIMITS.decisions };
   const s1 = new Stream(D, 14, budget), { meta, settings } = readSettings(s1);
+  const bad = checkSettings(settings);   // reject before allocating or decoding the score
+  if (bad.length) throw Object.assign(Error(bad.map(b => b.message).join('; ')), { limit: 'settings', violations: bad });
   const s2 = new Stream(D, header.S, budget), score = readScore(s2, settings.C, settings.T, settings.voices.length);
+  const badScore = checkScore(score, settings);
+  if (badScore.length) throw Object.assign(Error(badScore[0].message), { limit: 'score', violations: badScore });
   const out = { header, meta, settings, score, lengthSamples: lengthSamples(settings.runs), entries: { settings: s1.entries(), score: s2.entries() } };
   if (opts.playerLength) { out.player = readPlayer(D, header.O, opts.playerLength, budget); out.entries.player = readPlayer.entries; }
   if (budget) out.decisions = budget.decisions;

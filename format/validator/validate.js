@@ -19,11 +19,13 @@ export function qrBits(headBytes, digits) {
 }
 
 // Find every code in any text, in order (section 6).
+// Readers strip tab, CR and LF (wrapped codes) and match the prefix case-insensitively (section 1).
+export function normalize(text) { return String(text).replace(/[\t\r\n]/g, ''); }
 export function splitCodes(text) {
-  const out = [];
-  let i = text.indexOf(PREFIX);
+  const out = [], low = text.toLowerCase(), P = PREFIX.toLowerCase();
+  let i = low.indexOf(P);
   while (i >= 0) {
-    const next = text.indexOf(PREFIX, i + PREFIX.length);
+    const next = low.indexOf(P, i + P.length);
     out.push({ start: i, text: text.slice(i, next < 0 ? text.length : next) });
     i = next;
   }
@@ -42,13 +44,13 @@ async function sha256Hex(s) {
 // Validate one code. `chunk` starts with PREFIX; whatever follows its digit run is the separator.
 export async function validateCode(chunk) {
   const errors = [], warnings = [], info = {};
-  const end = chunk.indexOf(HEAD_END, PREFIX.length);
+  const end = chunk.toLowerCase().indexOf(HEAD_END.toLowerCase(), PREFIX.length);
   if (end < 0) { finding(errors, '1', 'head-end', `no ${HEAD_END} after the prefix`); return { errors, warnings, info }; }
   const head = chunk.slice(0, end + HEAD_END.length), loader = head.slice(PREFIX.length, end);
   for (let i = 0; i < loader.length; i++) {
     const ch = loader[i];
     if (ch === '%') {
-      if (!/^%[0-9A-F]{2}$/.test(loader.slice(i, i + 3))) { finding(errors, '1', 'loader-escape', `bad percent escape at loader position ${i}`); break; }
+      if (!/^%[0-9A-F]{2}$/i.test(loader.slice(i, i + 3))) { finding(errors, '1', 'loader-escape', `bad percent escape at loader position ${i}`); break; }
       i += 2;
     } else if (ch === "'") { finding(errors, '1', 'loader-quote', `unescaped ' at loader position ${i}`); break; }
     else if (!URI_OK.test(ch)) { finding(errors, '1', 'loader-char', `character ${JSON.stringify(ch)} must be percent-encoded (loader position ${i})`); break; }
@@ -93,7 +95,11 @@ function decodeChecks(digits, loader, errors, warnings, info) {
   const lm = /z\+\+<(\d+)/.exec(loaderText), playerLength = lm ? +lm[1] : 0;
   let r;
   try { r = decodePayload(digits, { playerLength }); }
-  catch (e) { finding(errors, e.limit === 'decisions' ? '9a' : '6a', e.limit || 'decode', `streams do not decode: ${e.message}`); return; }
+  catch (e) {
+    if (e.violations) for (const b of e.violations) finding(errors, '6a', b.rule, b.message);
+    else finding(errors, e.limit === 'decisions' || e.limit === 'entries' ? '9a' : '6a', e.limit || 'decode', `streams do not decode: ${e.message}`);
+    return;
+  }
   const { meta, settings: s, player } = r;
   info.decisions = r.decisions; info.maxEntries = Math.max(...Object.values(r.entries));
   info.title = meta.title; info.artist = meta.artist;
@@ -104,12 +110,7 @@ function decodeChecks(digits, loader, errors, warnings, info) {
   for (const k of ['title', 'artist']) if (meta[k] !== undefined && !/^[\x20-\x7e]*$/.test(meta[k])) finding(errors, '5', 'meta-ascii', `${k} has characters outside printable ASCII`);
   for (const k of ['deck', 'card']) if (meta[k] > 999) finding(errors, '5', 'meta-range', `${k} number ${meta[k]} is over 999`);
   if (meta.title === undefined) finding(warnings, '3.5', 'no-title', 'no title: the lock screen and the default page will show none');
-  // settings (section 6a)
-  const rows = s.runs.reduce((a, x) => a + x[0], 0);
-  if (!s.runs.length || rows !== s.T) finding(errors, '6a', 'runs', `tempo runs cover ${rows} rows; the score has ${s.T}`);
-  if (s.loop[0] && s.loop[1] >= s.T) finding(errors, '6a', 'loop', `loop row ${s.loop[1]} is past the last row (${s.T - 1})`);
-  if (s.roles.some(x => x > 4)) finding(errors, '6a', 'roles', 'channel role over 4 (0 other, 1 drum, 2 bass, 3 lead, 4 pad)');
-  if (s.voices.some(v => v[0] >= s.waves.length)) finding(errors, '6a', 'voices', 'a voice names a wave that is not in the settings');
+  if (s.roles.some(x => x > 4)) finding(warnings, '6a', 'roles', 'channel role over 4; readers treat 5 to 7 as other');
   // player (sections 3.4-3.6, 9a)
   if (!player) { finding(warnings, '6a', 'player-length', 'player length not found in the loader; player text not checked'); return; }
   info.playerChars = player.length;
@@ -120,7 +121,7 @@ function decodeChecks(digits, loader, errors, warnings, info) {
   info.output = element ? 'element' : 'webaudio';
   if (element && midLoop) finding(errors, '3.5', 'output', 'element output with a mid-song loop point; such songs must use Web Audio');
   if (/loopStart/.test(player) && !/loopEnd/.test(player)) finding(errors, '3.5', 'loop-end', 'loopStart without loopEnd loops the whole buffer');
-  if (/setInt16/.test(player) && !/setInt16\([^;]*Math\.(max|min)/.test(player)) finding(warnings, '9a', 'clamp', 'samples reach setInt16 with no visible clamp to [-1, 1]; loud samples would wrap');
+  if (/setInt16/.test(player) && !/setInt16\([^;]*Math\.(max|min)/.test(player)) finding(errors, '9a', 'clamp', 'samples reach setInt16 with no visible clamp to [-1, 1]; loud samples would wrap');
   if (/\bzoom\b/.test(player)) finding(warnings, '3.6', 'zoom', 'body zoom clips iOS native audio controls; use a width=device-width viewport meta');
   if (!/mediaSession/.test(player) && meta.title) finding(warnings, '3.5', 'media-session', 'player does not set Media Session metadata');
 }
@@ -129,6 +130,7 @@ function decodeChecks(digits, loader, errors, warnings, info) {
 export async function validate(text) {
   const errors = [], codes = [];
   if (typeof text !== 'string') text = String(text);
+  if (/[\t\r\n]/.test(text.trim())) text = normalize(text);
   const parts = splitCodes(text);
   if (!parts.length) {
     finding(errors, '1', 'no-prefix', `no QR Coda code found; codes start with ${PREFIX}`);
