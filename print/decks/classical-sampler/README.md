@@ -35,15 +35,15 @@ Follows `print/PROPOSAL.md` ("Card size target", "Logan's direction") and `forma
 - One 3.9 mm unprinted margin runs around the card and between nameplate and code. The code's own quiet
   zone (13 to 25 modules, well over the 4 required) is inside its box, so the nameplate never reaches it.
 - Nameplate: composer, piece, and catalogue/year in a period typeface on the left; the composer's
-  portrait on the right, turned to face left (Bach, Mozart, Beethoven and Debussy are mirrored; Chopin
-  and Joplin face front in every public domain image found). Portraits are 1-bit: background removed
-  (U²-Net masks, made with rembg before the pipeline's JS mask step, committed as `portraits/*.mask.png`), CLAHE local contrast, highlights capped so faces
-  keep an edge, then Atkinson error diffusion at 3 dots (200 dpi) per pixel. The pixel grid is finer
-  than the code's modules on purpose: the module-sized-pixel suggestion was for chiptune art, and at
-  0.3 mm a face is only about 60 pixels wide.
-- Strip under the nameplate: the no-setup scan path (photo, Photos, long-press, Copy, paste into
-  Safari), the card number, and the format version.
-- No URL QR codes and no site link yet (no domain exists); the site can be added as printed text.
+  portrait on the right, turned to face left. Logan checked each original's facing (2026-12-19); Bach,
+  Chopin, Debussy, Handel, Joplin, Mozart, Satie and Sousa are mirrored. Portraits are cropped close
+  on the face and are 1-bit, one pixel per code module (6 or 7 dots), on the same dot grid as the code.
+  Backgrounds are removed with U²-Net masks (`portraits/*.mask.png`; Joplin's has his ear added back
+  by hand, Tchaikovsky's uses ISNet), except Purcell, who keeps his painted background inside a crisp
+  oval. Then CLAHE local contrast, highlights capped so faces keep an edge, and error diffusion.
+- Strip under the nameplate: "Take a photo, then copy the QR code data and paste into your browser's
+  URL bar. No Internet needed." On the right, "Draft v0.6" over `qr-coda.org`, all at 4 pt.
+- No URL QR codes; the site is printed text only.
 
 Typefaces, chosen for each composer's time and place: IM Fell English (Purcell, Fell types c. 1670s),
 UnifrakturMaguntia (Bach, German Fraktur), Libre Caslon (Handel, London 1720s+), Libre Baskerville
