@@ -42,7 +42,7 @@ Follows `print/PROPOSAL.md` ("Card size target", "Logan's direction") and `forma
   by hand, Tchaikovsky's uses ISNet), except Purcell, who keeps his painted background inside a crisp
   oval. Then CLAHE local contrast, highlights capped so faces keep an edge, and error diffusion.
 - Strip under the nameplate: "Take a photo, then copy the QR code data and paste into your browser's
-  URL bar. No Internet needed." On the right, `qr-coda.net` and "Draft v0.6".
+  URL bar. No Internet needed." On the right, "Draft v0.6" over `qr-coda.org`, all at 3.5 pt.
 - No URL QR codes; the site is printed text only.
 
 Typefaces, chosen for each composer's time and place: IM Fell English (Purcell, Fell types c. 1670s),

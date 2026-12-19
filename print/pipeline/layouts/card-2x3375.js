@@ -9,7 +9,7 @@
 // - One unprinted margin M runs around the card and between nameplate and code; the code's quiet zone
 //   (>= 4 modules) is inside its box, so the nameplate never reaches it.
 // - Nameplate: period typeface on the left (composer, rule, title, note), portrait on the right.
-// - Strip under the nameplate: scan steps; on the right the site name and "Draft <format version>".
+// - Strip under the nameplate: scan steps; on the right "Draft <format version>" over the site name.
 import fs from 'node:fs';
 import path from 'node:path';
 import { Bitmap } from '../lib/raster.js';
@@ -25,7 +25,8 @@ export const GAP = 44;
 export const MAX_MODULE = 7, MIN_MODULE = 6;
 // Logan's wording (2026-12-19), broken to clear the right-hand column.
 export const INSTRUCTIONS = ['Take a photo, then copy the QR code data and paste', 'into your browser\u2019s URL bar. No Internet needed.'];
-export const SITE = 'qr-coda.net';
+export const SITE = 'qr-coda.org';
+export const STRIP_PT = 29, STRIP_LEAD = 35;    // dots at 600 dpi: 29 = 3.5 pt (Logan: one point under the first 4.4 pt)
 export const UI_FONT = { file: 'sourcesans3/SourceSans3[wght].ttf', wght: 500 };
 
 // Code size and position for a payload: modules are a whole number of dots (see the header).
@@ -81,9 +82,10 @@ export function compose(ctx, card, number, total) {
     for (const line of b.lines) { paths.push(linePath(tb.font, line, b.size, M, y + lh * 0.82)); y += lh; }
   }
   const ui = fontOf(ctx, UI_FONT), uiBold = fontOf(ctx, { ...UI_FONT, wght: 700 }), sy = M + NP - STRIP;
-  INSTRUCTIONS.forEach((l, i) => paths.push(linePath(ui, l, 37, M, sy + 38 + i * 44)));
-  paths.push(linePath(ui, SITE, 37, M + BOX, sy + 38, 'right'));
-  paths.push(linePath(uiBold, `Draft ${ctx.deck.format}`, 37, M + BOX, sy + 82, 'right'));
+  const b0 = sy + 40, b1 = b0 + STRIP_LEAD;
+  INSTRUCTIONS.forEach((l, i) => paths.push(linePath(ui, l, STRIP_PT, M, i ? b1 : b0)));
+  paths.push(linePath(uiBold, `Draft ${ctx.deck.format}`, STRIP_PT, M + BOX, b0, 'right'));
+  paths.push(linePath(ui, SITE, STRIP_PT, M + BOX, b1, 'right'));
   card_.blit(rasterize(paths, W, H), 0, 0, 'darken');
   return { bitmap: card_.threshold(), meta: { version: q.version, moduleDots: dots, codeMm: +(size / DPI * 25.4).toFixed(1), quietModules: +(((BOX - size) / 2 + M) / dots).toFixed(1) } };
 }
