@@ -1,13 +1,14 @@
-# QR Coda data format
+# QR Coda format
 
-Status: SPEC.md draft 0.6. Direction accepted by Logan on 2026-12-18. Validator checks structure, header and bit budget; the reference decoder is in progress.
+Status: package draft 0.7 and Bagatelle 0.1 (beta), 2026-12-19. Split into three documents at Logan's request, with the fixes from the 2026-12-19 spec audit (`/mnt/project-files/format-audit/`).
 
-Proposal: [PROPOSAL.md](PROPOSAL.md) (superseded first design; SPEC.md is current)
-
-Planned layout once agreed:
-
-- `SPEC.md` normative spec (profiles, payload header, codecs, reference renderer)
-- `ref/decode.js` reference decoder, plain portable JS (browsers, Node, JavaScriptCore)
-- `schema/song.schema.json` JSON Schema for a decoded song
-- `validate` CLI: PNG or scanned text in, report out
-- `vectors/` frozen test codes with expected song and audio hashes
+| File | What |
+|---|---|
+| [SPEC.md](SPEC.md) | QR Coda package format: the pasted text, header, streams, metadata, identity, page rules, bit budget |
+| [bagatelle/BAGATELLE.md](bagatelle/BAGATELLE.md) | Bagatelle, the music codec (ID `01`): settings, score, model, synth, limits |
+| [GUIDE.md](GUIDE.md) | Non-normative encoding and packaging suggestions, with measurements |
+| `ref/` | Reference decoder (`decode.js`), renderer (`render.js`), canonical loader (`loader.js`); plain ES2020 |
+| `validator/` | Validator library and CLI (`node validator/cli.mjs card.txt`), unit tests, fixtures |
+| `vectors/` | Test cards (started) |
+| `tests/` | Browser paste tests and iOS Media Session probes |
+| [PROPOSAL.md](PROPOSAL.md) | The first design, superseded |

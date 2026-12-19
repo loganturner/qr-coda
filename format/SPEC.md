@@ -1,21 +1,20 @@
-# QR Coda format, version 1 (draft 0.6)
+# QR Coda package format (draft 0.7)
 
-Status: draft 0.6, 2026-12-18. Direction accepted by Logan (standalone only, data-only codecs, IEEE doubles, a tailored player on each card with settings also stored as data). Settings layout pinned in 6a, pending toolkit measurement; test vectors still to come; nothing frozen. "MUST", "SHOULD" and "MAY" are used as in RFC 2119.
+Status: draft 0.7, 2026-12-19. Beta: layouts may still change, and cards made under a draft may need re-encoding. "MUST", "SHOULD" and "MAY" are used as in RFC 2119.
 
-## 0. What this spec covers
+The format is in three documents:
 
-This spec is the contract between whoever makes a code and whoever plays one. It starts from **a text string pasted into a browser's address bar** and ends at **audio**. It does not care how the text got there.
+| Document | Covers |
+|---|---|
+| This one, `SPEC.md` | The package: the text pasted into a browser, its header and streams, metadata, identity, the page's runtime rules, the bit budget, and what any future player may rely on |
+| [`bagatelle/BAGATELLE.md`](bagatelle/BAGATELLE.md) | Bagatelle, the music codec (codec ID `01`): its settings, score, model, synth, limits and numerics |
+| [`GUIDE.md`](GUIDE.md) | Non-normative suggestions for encoding and packaging: output choice, page layout, lock-screen features, measured costs |
 
-| Concern | Owner | This spec says |
-|---|---|---|
-| Text in the address bar, its parts, and how several codes combine | Format (this spec) | Everything (sections 1, 2, 6) |
-| What the page may use: language version, browser APIs, forbidden APIs | Format | Everything (section 3) |
-| Metadata and what any player can learn without the page | Format | Everything (sections 4, 5) |
-| Versioning and compatibility with other playback methods | Format | Everything (section 8) |
-| Bit budget: what fits, and how much each part may use | Format | Everything (section 2a) |
-| Compression model, synth algorithm, player code | Toolkit | Only the guarantees they must keep (section 4) |
-| QR symbol, printing, getting the text from paper into a browser | Print decks | Nothing |
-| Site, PWA, jukebox, native players | Their threads | Only what they may rely on |
+Direction accepted by Logan: standalone only (every printed code works offline), data-only codecs, IEEE doubles, a tailored player on each card with the song also stored as data.
+
+## 0. Scope
+
+This spec starts from **a text string pasted into a browser's address bar** and ends at **a song a player can decode**. How the text got there (QR symbol, print, camera) is out of scope. Compression internals belong to each codec's document.
 
 ## 1. The text
 
@@ -23,210 +22,137 @@ This spec is the contract between whoever makes a code and whoever plays one. It
 data:text/html,%3Cbody/onload='LOADER'id=N%3EDIGITS
 ```
 
-- `LOADER`: JavaScript, percent-encoded. Every character outside `A-Z a-z 0-9 - . _ ~ : / ? @ ! $ & ( ) * + , ; = '` is written as `%XX`. It never contains `'`.
-- `DIGITS`: one run of `0` to `9` (section 2).
-- The whole text is printable ASCII with no spaces.
+- `LOADER`: the canonical loader of section 3.2, percent-encoded. Every character outside `A-Z a-z 0-9 - . _ ~ : / ? @ ! $ & ( ) * + , ; = '` is written as `%XX`. It never contains `'`.
+- `DIGITS`: the payload, one run of `0` to `9` (section 2).
+- Writers produce printable ASCII with no spaces, uppercase hex escapes and exactly the prefix and end marker below.
 
-A reader recognizes a code by the prefix `data:text/html,%3Cbody/onload='`. The head ends at the first `'id=N%3E` after the prefix. The payload is the run of digits after that, up to the first character that is not a digit.
-
-The exact loader text is not part of the contract. Readers MUST NOT depend on it beyond the prefix and the end marker.
+**Readers.** The prefix `data:text/html,%3Cbody/onload='` and the end marker `'id=N%3E` are frozen for every version. A reader MUST first remove tab, CR and LF characters (codes wrapped across lines), then find the prefix ignoring letter case. The head ends at the first end marker after the prefix, also matched ignoring case. The payload is the run of digits after that. Readers MUST NOT depend on the loader text.
 
 ## 2. Payload
 
 | Field | Digits | Meaning |
 |---|---|---|
-| `V` | 1 | Envelope version. `1` for this spec |
-| `C` | 2 | Codec ID. `01` = tracker grid synth |
-| `F` | 1 | Flags. 1 = applet present. 2, 4 and 8 are reserved: writers set them to 0, and readers ignore them |
-| `S` | 5 | Digit offset of the score stream from the start of the payload |
+| `V` | 1 | Package version: `1`. Changes only when this section's digit layout changes |
+| `C` | 2 | Codec ID (section 8) |
+| `F` | 1 | Contents: `0` song only, `1` song and applet. `2` to `9` reserved: readers treat them as `0` |
+| `S` | 5 | Digit offset of the score stream |
 | `O` | 5 | Digit offset of the player stream |
-| settings stream | 14 to `S` | Metadata, then settings (section 6a) |
-| score stream | `S` to `O` | The notes (section 6a) |
-| player stream | `O` onward | The page's player program, compressed |
-| applet stream | after the player, if flagged | Optional visuals or game (section 3.4) |
+| `E` | 5 | Total payload length in digits, header included |
+| settings stream | 19 to `S` | Metadata block (section 5), then the codec's settings |
+| score stream | `S` to `O` | The notes, in the codec's format |
+| player stream | `O` to `E` | The page's player program (section 3) |
 
-Each stream is arithmetic-coded separately and decodes from its own digits. Readers with their own decoder for codec `C` (apps, the site, a jukebox) read the settings stream and then the score stream, and never touch the player. A library view reads only the settings stream. The embedded player is tailored to its song: it holds the song's settings as literals, reads only the score stream, and never needs the settings stream. The encoder MUST write the settings stream and the player's literals from the same song description, and the validator checks that they agree.
+The applet, when `F` is `1`, follows the player text inside the player stream (section 3.5). Offsets satisfy `19 < S < O < E` and `E <= 99999`. Digits after `E` are not part of the card: readers ignore them and validators report them.
 
-A reader that does not know `V` or `C` MUST NOT guess. It shows that the code needs a newer player.
+Each stream is arithmetic-coded on its own with the package's bit coder (section 4) and decodes from its own digits, so a reader that has its own decoder for codec `C` reads the settings and score streams and never touches the player. A library view reads only the metadata block.
+
+A reader that does not know `V` or `C` MUST NOT guess: it shows that the card needs a newer player. A reader that knows `C` MUST still show the metadata block of a card whose codec it cannot play.
 
 ## 2a. Bit budget
 
-Every code MUST fit one QR version 40 symbol at error correction level L: 23,648 data bits. The text is encoded as two segments, the head (prefix through `%3E`) in byte mode and the digits in numeric mode:
+Every code MUST fit one QR version 40 symbol at error correction level L: 23,648 data bits. The head (prefix through end marker) is a byte-mode segment and the digits a numeric-mode segment:
 
 ```
 bits = 20 + 8 x head_bytes + 18 + floor(digits / 3) x 10 + (0, 4 or 7 for 0, 1 or 2 leftover digits)
 ```
 
-That is about 2,956 bytes of payload if the whole text were digits. The budget is set by the worst case on record, Katamari (20 channels, 4,284 rows, measured 2026-12-18):
+| Part | Ceiling | Measured on Katamari, the worst case (2026-12-18) |
+|---|---|---|
+| Head (canonical loader) | 650 bytes | 578 |
+| Payload header | 19 digits | 63 bits |
+| Metadata block | 63 + 63 characters by construction | about 1 byte a character |
+| Codec settings | none; counted as song data with the score | 92 bytes with metadata |
+| Player stream | 1,250 bytes | 1,150 |
+| Score | everything else | about 1,125 bytes |
 
-| Part | Measured | Ceiling | Notes |
-|---|---|---|---|
-| Head (loader) | 578 bytes | 650 bytes | Byte mode, 8 bits a character after percent-encoding; reads the header |
-| Payload header | 14 digits | 14 digits | 47 bits |
-| Settings stream | 92 bytes | 128 bytes | Metadata (title and artist about 1 byte per character), then settings |
-| Player stream | 1,150 bytes | 1,250 bytes | Tailored to the song; reads only the score stream |
-| Applet stream | 0 | Whatever is left | Never at the expense of notes unless the author chooses |
-| Score stream | about 1,125 bytes left | Everything else | Katamari's full score needs 4,387 bytes, so the toolkit drops notes |
-
-The ceilings bound the fixed overhead so that every codec keeps at least about 920 bytes for the score in the worst case. A change to the loader or player that exceeds its ceiling needs a spec change. Songs smaller than Katamari simply have room to spare.
+The ceilings keep at least about 920 bytes for song data in the worst case. A loader or player over its ceiling needs a spec change.
 
 ## 3. The page
 
-When the text is opened, the page MUST play the song offline, from the text alone.
+When the text is opened, the page MUST play the song offline from the text alone.
 
-### 3.1 Language
+### 3.1 Page profile 1
 
-ECMAScript 2021: Safari 14, Chrome 85 and Firefox 79 or later. The current loader uses `??=`, which needs ES2021. Writers MUST NOT use features newer than the version named here. Raising it is a new envelope version.
+The page profile is what the page's JavaScript may use. It is not recorded in the payload, and players that do not run the page ignore it.
 
-### 3.2 Required APIs
+- Language: ECMAScript 2021 (Safari 14.1, Chrome 85, Firefox 79 or later). The loader uses `??=`.
+- Required: `AudioBuffer` constructor; `AudioContext` and `AudioBufferSourceNode`, or `HTMLAudioElement`, `Blob` and `URL.createObjectURL` (see `GUIDE.md` on the two outputs); `document.body`, `innerText`, `innerHTML`, and `eval` of the decoded player text.
+- Optional, feature-detected: `navigator.audioSession`, Media Session, Canvas and `requestAnimationFrame` (applets).
+- Forbidden: any network use (`fetch`, XHR, WebSocket, external scripts, images, fonts, styles); storage (`localStorage`, IndexedDB, cookies); unseeded randomness or the clock affecting decoding or audio.
+- Playback starts only from a tap or click.
 
-- `AudioContext`, the `AudioBuffer` constructor and `AudioBufferSourceNode`. All three have worked in every major browser since April 2021.
-- `document.body`, `innerText` and `innerHTML`, and `eval` of the decoded player text.
-- Playback starts only from a tap or click, because browsers block autoplay.
+### 3.2 Loader
 
-### 3.3 Optional APIs
+The head's loader is canonical: its text is fixed by this version except for the player length `n`, and validators require a byte-for-byte match. It reads `O` from the header, decodes `n` characters of player text from the player stream with the bit coder (7 bits a character, order-3 contexts, as in `ref/decode.js` `readPlayer`), and runs it. The canonical text is in `ref/loader.js`.
 
-Pages MUST feature-detect these and work without them.
+### 3.3 Player
 
-| API | Use | Support |
+The player is printable ASCII, tailored to its song.
+
+- It MUST play exactly the codec's reference render of the decoded settings and score: the same binary32 samples, the same length and loop point. Validators that can run JavaScript check this by comparing PCM. A player whose sound differs from its settings is invalid, whatever it looks like.
+- It MUST NOT use anything the page profile forbids.
+
+### 3.4 Output
+
+The rendered samples are clamped to [-1, 1] before output. A player that converts to integers (a 16-bit WAV, a DAC) clamps first, then scales by 32767 and truncates toward zero; it MUST NOT wrap. Web Audio clamps at the destination, which matches. A song whose loop point is after its first sample MUST loop seamlessly to it (Web Audio `loopStart` and `loopEnd`, both set).
+
+### 3.5 Applets
+
+An applet is optional code for visuals or a small game. It runs only after the player has started, and the music MUST NOT depend on it. Readers other than the page MAY skip it. Its layout inside the player stream is reserved for a later draft.
+
+## 4. Bit coder
+
+Every stream uses one binary arithmetic coder with a context-mixing model. It is defined by `B` in `ref/decode.js` (`Stream`), which is normative, and summarized here:
+
+- Decimal range coder: `r` kept between 10^5 and 10^6, refilled one digit at a time. For each bit, `h = 1 / (1 + exp(-d))`, `k = trunc((r - 2) x h) + 1`; the bit is 1 when `v < k`.
+- `d` is the sum, over the given contexts, of `logit(p) x w`. Each context has a probability `p` (starts 0.5) and a count `n` (0 to 3); each (input, mixer key, count) has a weight `w` (starts 0.2). After the bit: `w += (bit - h) x logit(p) x 0.01`, `p += (0.99 x bit + 0.005 - p) / (n + 1.1)`, then `n` grows to at most 3.
+- Contexts and weights live in one map per stream. Keys are JavaScript's array-to-string conversion of `[input index, context, value]` and `[input index, mixer key, n]`: elements joined with commas, `undefined` as an empty string, nested arrays flattened. Decoders in other languages MUST reproduce those strings exactly, or compare keys by a hash of at least 64 bits.
+- Numerics: IEEE 754 binary64 for every operation, in the reference order. No fused multiply-add contraction, no x87 extended precision, no fast-math reassociation. `log` and `exp` MUST be within 1 ulp; correctly rounded implementations (such as CORE-MATH) are recommended for native decoders.
+- Encoders MUST keep every decision at least 1e-7 from a rounding boundary of `(r - 2) x h`, re-encoding with a harmless change if not. Measured drift from 1-ulp library differences reaches 2e-8, so this margin makes the decoded bits independent of the platform.
+
+**Field coding.** Fixed fields (the metadata block, and codec settings that choose to) are unsigned integers sent most significant bit first, each bit with the single context `[width]`, value-so-far `y` as the context argument, and mixer key 0.6, exactly as `readSettings` does.
+
+## 5. Metadata block
+
+The settings stream starts with this block, for every codec, so any reader can show any card's name.
+
+| Field | Bits | Meaning |
 |---|---|---|
-| `navigator.audioSession.type = "playback"` | Play with the iPhone ringer switch on silent | Safari and iOS 16.4+, Firefox 165+, not Chrome |
-| Media Session metadata (`MediaMetadata`) | Title, artist and cover art in Control Center and on the lock screen | Works on iOS with Web Audio playback (section 3.5) |
-| Media Session position state | Elapsed time and length | Shown on iOS but goes stale; not recommended (section 3.5) |
-| `HTMLAudioElement`, `Blob`, `URL.createObjectURL` | Element playback of a WAV made in the page: scrubbing and skip buttons on iOS | Universal; only for songs with no mid-song loop point (section 3.5) |
-| Canvas, `requestAnimationFrame` | Applets only | Universal |
+| present | 4 | One bit each, high to low: title, artist, deck, card |
+| title, artist | 6, then 7 per unit | Length 0 to 63 units. A unit is 32 to 126 (that ASCII character) or 127 followed by 21 bits (one Unicode scalar value). Other values are invalid |
+| deck, card | 10 each | 0 to 999 |
+| extension | 1, then records | See below |
 
-### 3.4 Forbidden
+Titles and artists MUST be in Unicode NFC and contain no control characters. Pages show them with their own escaping.
 
-- Any network use: `fetch`, XHR, WebSocket, or loading external scripts, images, fonts or styles. The code MUST play with no network.
-- Storage: `localStorage`, IndexedDB and cookies. `data:` pages have opaque origins, where these fail or are not kept.
-- Unseeded randomness or the clock affecting decoding or audio. The synth's noise MUST come from a seeded generator defined by the codec, so every player renders the same sound.
-- Applet code MUST NOT be needed for the music. It runs only after the player has started, and readers other than the page MAY skip it.
+**Extension records.** A 1-bit flag; when it is 1, a 4-bit record count follows, then each record as an 8-bit tag, an 8-bit byte length and that many bytes. Readers skip tags they don't know. Tags 1 to 127 are for the package registry (none assigned yet; candidates are composer, year, license and palette), 128 to 255 for experiments. Codecs end their settings with the same extension mechanism for codec-specific hints.
 
-### 3.5 Lock screen and Control Center on iOS (measured 2026-12-19)
-
-Logan tested probe pages on an iPhone; the pages and results are in `tests/media-session/`.
-
-- Players SHOULD set `navigator.mediaSession.metadata` with the title and artist from section 5 when present. With Web Audio playback this shows the text and art and keeps the system play/pause button. Cost: about 60 B of code plus the strings.
-- Cover art, when a player draws it, SHOULD be an SVG `data:` URL with explicit `width` and `height` (512). Without them iOS draws it small and blurs it. About 50 B of code plus the art's own path data; a canvas PNG works too but costs about 20 B more.
-- With Web Audio only, iOS offers no scrubbing and no skip buttons, and `setPositionState` updates only show when the panel is reopened or the song paused. Players SHOULD NOT spend bytes on position state.
-- Players MAY play through either output, chosen per card by the encoder:
-  - **Web Audio** (`AudioBufferSourceNode`): seamless loops, including a loop back to a mid-song loop point. No scrubbing on iOS. Players MUST use it when the song's loop point is after 0, as most game music has.
-  - **Element** (an HTML audio element playing a 16-bit mono WAV of the rendered buffer, from a blob URL): native scrubbing and skip buttons on iOS, for about 130 B more code. It can only loop the whole song. iOS's time display can lag after a seek until pause, which is cosmetic. Players SHOULD use it for songs that end or loop from the start, where scrubbing matters more than a seamless loop.
-  - Both play the same rendered samples (section 4). The WAV only rounds them to 16 bits. Which output a card uses is a property of its player, not of the payload, so other players (app, jukebox) ignore it.
-- Jumping back to a loop point on the element's `ended` event leaves about 0.5 s of silence and confuses the iOS display, so players MUST NOT do that.
-- Web Audio note: `loopStart` has no effect unless `loopEnd` is also set (non-zero). Players that honor the song's loop point MUST set both.
-
-### 3.6 Default page layout
-
-A card with no applet SHOULD use this page (Logan, 2026-12-19):
-
-1. The song title as a heading, with the artist and any deck/card number below it (section 5).
-2. For element output (3.5), the browser's native audio player: an audio element with `controls`, added to the page once the song is rendered. Its own play button supplies the tap that browsers require, so the page needs no Play/Pause/Restart buttons of its own. Players SHOULD render on load and show short status text (such as "rendering") until the element is ready.
-3. For Web Audio output, the same heading, plus a play/pause button, since Web Audio has no native control.
-
-Pages SHOULD NOT add other UI or styling unless the card carries an applet. One exception: pages SHOULD add a viewport meta tag with `width=device-width` from the player (for example via `document.head.innerHTML`, inside the compressed player rather than the uncompressed head), so phones show readable text and full-size native controls. CSS `zoom` on the body is not allowed: on iOS Safari it clips the native audio controls to a small box (Logan's iPhone, 2026-12-19).
-
-## 4. Guarantees every codec keeps
-
-These keep printed cards playable by future players: a Swift app, a C or microcontroller jukebox, the site.
-
-1. **No code needed.** Everything about a song is data under its codec ID, in the settings and score streams: notes, instruments, tempo and effects. A player that implements the codec decodes and renders any song of it without running the page's JavaScript. The embedded player may be tailored to its song (decided 2026-12-18), but it MUST NOT do anything the settings stream doesn't describe.
-2. **Rendering is an algorithm.** The codec defines the synth as a sample-by-sample computation producing mono PCM at 44,100 Hz, not as a Web Audio graph. The page plays that buffer through Web Audio.
-3. **Metadata first.** Metadata is at the start of the settings stream, so a library view or Media Session can read it without decoding the score.
-4. **Length and loop stated.** The settings give the length in samples and the loop start (0 = whole song, or none). A queue can schedule songs without rendering them.
-5. **Instrument hints.** Every channel carries a role: drum, bass, lead, pad or other. Pitched voices MAY also carry a General MIDI program number, which is approximate because one voice can stand for several original instruments. A richer player can use these hints to swap in sampled instruments. On Katamari, the roles cost about 5 bytes, and General MIDI programs about 16 more.
-6. **Frozen.** A codec ID's decoder and synth never change after a code using it is published. Changes get a new ID.
-
-## 5. Metadata
-
-| Field | Type | Required |
-|---|---|---|
-| Title | ASCII, at most 64 characters | No |
-| Artist or credit | ASCII, at most 64 characters | No |
-| Deck number, card number | Integers 0 to 999 | No |
-| Channel roles, voice programs | Section 4 | Roles yes, programs no |
-
-A page that sets Media Session metadata uses title and artist from here. Cover art is drawn from the card ID (section 7), optionally with a few palette bytes in a later codec. The art algorithm belongs to the site, but it MUST depend only on the payload.
+A page that sets Media Session metadata uses the title and artist from here. Cover art drawn by a site or app MUST depend only on the payload.
 
 ## 6. Several codes in one text
 
-A player given any text, such as codes pasted one after another into a note, MUST find every occurrence of the prefix in order and play the payloads as a playlist. Any characters may separate codes.
-
-Joining codes into one URL is not supported. A test on 2026-12-18 showed a browser cutting a pasted URL at 8,192 characters, and one code is about 6,600. Each page plays only its own code. Playlists come from players that accept pasted or scanned codes one at a time, such as a dedicated playlist card carrying a generic codec-01 player and no song. Those players read each code's settings and score streams, so they need nothing extra from song cards.
-
-## 6a. Codec 01 settings and score streams
-
-The order and meaning of every field are part of the contract, because other players read them. The toolkit may propose cheaper bit coding before the codec is frozen.
-
-**Coding.** Each field is a fixed-width unsigned integer, most significant bit first. Each bit goes through the stream's model with the context (field width, bits of this field so far). Its mixer-weight key MUST NOT collide with any context key; the reference uses 0.6. A list field is its count, then its items. Signed values use two's complement in their width.
-
-**Context keys.** The model names each context by JavaScript's array-to-string conversion: elements are joined with commas, `undefined` becomes an empty string, and nested arrays flatten. A decoder in another language MUST reproduce these strings exactly.
-
-**1. Metadata.** This is the start of the settings stream, so it can be read without the score.
-
-| Field | Bits | Meaning |
-|---|---|---|
-| present | 4 | One bit each: title, artist, deck, card |
-| title, artist | 6 + 7 per character | Length 0 to 63, then ASCII |
-| deck, card | 10 each | 0 to 999 |
-
-**2. Settings** (rest of the settings stream)
-
-| Field | Bits | Meaning |
-|---|---|---|
-| `C` | 5 | Channels minus 1 (1 to 32) |
-| `T` | 16 | Rows (1 to 65,535) |
-| runs | 8, then 16 + 5 + 20 + 16 each | Count, then per run: rows, ticks per row, samples per tick in units of 2^-8, and per-row change in samples per tick in signed units of 2^-8 |
-| loop | 1 + 16 | Loop on, and the start row (0 = whole song) |
-| `gain` | 10 | Output gain x 1024 |
-| tune | 12 | Signed offset of the base pitch in cents. `f0 = 440 x 2^(tune/1200) / 44,100`, with the codec's fixed reference pitch |
-| flags | 5 | 32-point waves (else 16), interpolation, vibrato, glide, arpeggios |
-| waves | 4, then 4 per point | Count (0 to 15), then each wave's points as digits 0 to 9 |
-| voices | 5, then 4 + 4 (+ 6 + 6 if arpeggios) | Count (0 to 16), then per voice: wave, decay digit, and two arpeggio steps (0 to 35) |
-| drums | 5, then 5 x 4 | Count (0 to 27), then per drum: noise gain, filter, decay, tone gain, tone pitch (digits 0 to 9) |
-| roles | 3 per channel | 0 other, 1 drum, 2 bass, 3 lead, 4 pad |
-| programs | 1 (+ 7 per voice) | General MIDI program per voice, if the flag is set |
-
-The song length in samples is not stored. It is the floor of the sequential, tick-by-tick sum of samples per tick over all runs, plus 9. That is how the renderer accumulates; a closed-form product can differ in the last bit. A queue computes it without rendering.
-
-**3. Score** (the score stream). The score is unchanged from today's encoder: per channel, `T` cells of 0 (nothing), 1 (note off), or `pitch + 128 x (voice x 8 + level)`.
-
-**Noise.** All noise comes from xorshift32 (shifts 13, 17, 5), reseeded with 2,463,534,242 at the start of each channel, so channels can render independently. The renderer takes one draw per drum output sample of that channel, in order, and maps the unsigned 32-bit state `x` to `x / 2^31 - 1`. `Math.random` MUST NOT be used.
+A player given any text, such as codes pasted one after another into a note, MUST find every prefix in order and play the cards as a playlist. Any characters may separate codes. Joining codes into one URL is not supported: browsers cut pasted URLs at 8,192 characters, and one card is about 6,600.
 
 ## 7. Identity
 
-The card ID is the lowercase hex SHA-256 of the payload digits, header included. It costs no space and identifies a song across scans, the site, playlists and saved libraries.
+- **Card ID**: lowercase hex SHA-256 of the first `E` payload digits.
+- **Song ID**: lowercase hex SHA-256 of the codec's canonical song text (for Bagatelle, `bagatelle/BAGATELLE.md` section 9). It ignores metadata, the player and the coding, so re-encodes, player fixes and new titles keep it. Playlists and libraries SHOULD key on the song ID and show the card ID only to tell printings apart.
 
-## 8. Compatibility
+## 8. Versions and registry
 
-- Readers keep every decoder they ever supported.
-- Reserved flag bits are ignored. A new feature that older readers can't safely ignore needs a new codec ID.
-- A new envelope version is needed only to change sections 1 to 3.
+- `V`: `1` this layout. `0` is invalid. `9` is reserved for "an extended version number follows".
+- `C`: `00` no song (for example a playlist card carrying only a player); `01` Bagatelle; `02` to `89` future codecs; `90` to `98` experimental, which public tools MAY refuse; `99` reserved for "an extended codec ID follows".
+- A codec's decoder and synth never change after its 1.0 release. Before that (Bagatelle 0.x), cards are beta cards and may need re-encoding.
+- Unknown extension tags and reserved `F` values are ignored. A change that older readers can't safely ignore needs a new codec ID or package version.
 
 ## 9. Conformance
 
-- `vectors/`: codes with the expected decoded song hash and rendered PCM hash. A decoder conforms if it reproduces every song hash. A renderer conforms if it reproduces the PCM hash, or matches within the validator's tolerance when it intentionally renders better.
-- Encoders MUST use IEEE 754 doubles and SHOULD guard against engine differences: if any coding decision `(r - 2) x h` lands within 1e-9 of an integer, change something harmless and re-encode.
-- The reference decoder runs on V8, JavaScriptCore and SpiderMonkey. Measured on 2026-12-18: full Katamari encoded to identical digits on V8 and JavaScriptCore.
-- `validate` checks a text against sections 1 to 7 and 9a: prefix, header, bit budget, decodable streams within the 9a caps, metadata, settings, player-versus-settings agreement, output rules, and the forbidden-API list (static check of the player text).
-
-## 9a. Limits and numerics for non-JS players (codec 01)
-
-Added 2026-12-19 at the request of the hardware player thread (C port of the decoder, PR 6), so a small device can play any conforming card.
-
-1. **Decoder state and work caps.** Each stream (settings, score, player) MUST create at most 1,048,576 distinct contexts (map entries: contexts plus mixer weights), and a payload MUST need at most 1,048,576 binary decisions in all. Encoders MUST check both and refuse or shrink a song that exceeds them; the validator checks them by decoding. Measured worst cases on the test songs: 967k score contexts (Liszt, Liebestraum), 796k decisions (FF7, Aeris). The cap lets a 32 MB device decode any card; a lower cap for 8 MB microcontrollers would cost notes and is not taken without measurements.
-2. **Numerics.** Decoders MUST use IEEE 754 binary64 for every model and coder operation, in the order the reference decoder uses, and `log` and `exp` accurate to within 1 ulp (as V8, JavaScriptCore, SpiderMonkey and glibc are). Results may differ in the last bit between libraries; the encoder's 1e-9 boundary guard (section 9) makes the decoded bits independent of that. Test vectors MUST include free songs at least as large as the worst cases in item 1.
-3. **Streaming render.** The synth MUST be causal and computable sample by sample: each output sample depends only on the settings, the score and earlier synth state. Channels are summed in channel order (0 first), since floating-point addition order changes the bits. No whole-buffer pass (normalization, look-ahead limiting, reversal) is allowed, so a player can render into a small ring buffer.
-4. **Clipping.** The mixed sample is clamped to [-1, 1] before output. A player that converts to integers (the element output's 16-bit WAV, a DAC) MUST clamp first and then scale by 32767 and truncate toward zero; it MUST NOT wrap. Web Audio clamps at the destination, which matches.
-
-**Player floor (informative, Logan 2026-12-19).** Codec 01 stays as specified. A player needs about 24 MB of free RAM for the decoder and a hardware double-precision FPU (Cortex-A or RV64GC class); 8 MB microcontrollers are not supported. Evidence (hardware thread, `player/hardware/research/min-platform.md`): a C port matches `ref/decode.js` on 32 codes; with every `log`/`exp` randomly perturbed by 1 ulp, 30 songs still decoded identically, the closest coding decision being 2.8e-8 from a rounding boundary; a Berkeley SoftFloat + fdlibm build also decodes exactly.
-
-## Note: trimmed players (not in v1)
-
-Version 1 uses one fixed player per codec, carrying every module. A later codec MAY let a code carry only the modules its song uses, under these rules: score decoding, tonal voices, drums, tempo runs and the playback UI are always present. Only ornaments (arpeggio, vibrato, glide, wavetable interpolation) are optional, and a player missing one plays the note without the ornament, at the same pitch, timing and length. Measured on Katamari, all four ornaments cost 110 bytes together: arpeggio 42, glide 35, interpolation 16, vibrato 16. Typical MOD songs use some of them, so the expected saving is 0 to 60 bytes, not enough to justify a test-vector matrix in v1.
+- `validator/`: checks a text against this spec and the codec's document, including decoding every stream within the codec's limits, the canonical loader, and (in Node) the player's PCM against the reference render.
+- `ref/`: reference decoder (`decode.js`), renderer (`render.js`) and loader (`loader.js`). Normative where these documents say so.
+- `vectors/` (to come before 1.0): free cards with their card IDs, song IDs and PCM hashes, including cards at each codec limit and cards that MUST be rejected.
 
 ## Open items
 
-- Whether Chrome opens a pasted `data:text/html` URL. Firefox explicitly allows typed and pasted ones. iOS Safari ran a pasted `data:text/html;base64` URL on 2026-12-17; the percent-encoded form is expected to behave the same.
-- Fixed cost on Katamari after the split (toolkit, 2026-12-18): head 578 B, player 1,150 B, settings 92 B, 1,820 B in all, 217 B more than the pre-v1 code.
+- Whether Android Chrome, Samsung Internet and Firefox for Android open a pasted `data:text/html` URL. iOS Safari does (2026-12-17). A "no" would force a package change, so test before 1.0.
+- Applet layout inside the player stream (3.5).
+- Test vectors.
