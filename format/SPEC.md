@@ -211,6 +211,15 @@ The card ID is the lowercase hex SHA-256 of the payload digits, header included.
 - The reference decoder runs on V8, JavaScriptCore and SpiderMonkey. Measured on 2026-12-18: full Katamari encoded to identical digits on V8 and JavaScriptCore.
 - `validate` checks a text against sections 1 to 5 and 7: prefix, header, decodable song, metadata, and the forbidden-API list (static check of the player text).
 
+## 9a. Limits and numerics for non-JS players (codec 01)
+
+Added 2026-12-19 at the request of the hardware player thread (C port of the decoder, PR 6), so a small device can play any conforming card.
+
+1. **Decoder state and work caps.** Each stream (settings, score, player) MUST create at most 1,048,576 distinct contexts (map entries: contexts plus mixer weights), and a payload MUST need at most 1,048,576 binary decisions in all. Encoders MUST check both and refuse or shrink a song that exceeds them; the validator checks them by decoding. Measured worst cases on the test songs: 967k score contexts (Liszt, Liebestraum), 796k decisions (FF7, Aeris). The cap lets a 32 MB device decode any card; a lower cap for 8 MB microcontrollers would cost notes and is not taken without measurements.
+2. **Numerics.** Decoders MUST use IEEE 754 binary64 for every model and coder operation, in the order the reference decoder uses, and `log` and `exp` accurate to within 1 ulp (as V8, JavaScriptCore, SpiderMonkey and glibc are). Results may differ in the last bit between libraries; the encoder's 1e-9 boundary guard (section 9) makes the decoded bits independent of that. Test vectors MUST include free songs at least as large as the worst cases in item 1.
+3. **Streaming render.** The synth MUST be causal and computable sample by sample: each output sample depends only on the settings, the score and earlier synth state. Channels are summed in channel order (0 first), since floating-point addition order changes the bits. No whole-buffer pass (normalization, look-ahead limiting, reversal) is allowed, so a player can render into a small ring buffer.
+4. **Clipping.** The mixed sample is clamped to [-1, 1] before output. A player that converts to integers (the element output's 16-bit WAV, a DAC) MUST clamp first and then scale by 32767 and truncate toward zero; it MUST NOT wrap. Web Audio clamps at the destination, which matches.
+
 ## Note: trimmed players (not in v1)
 
 Version 1 uses one fixed player per codec, carrying every module. A later codec MAY let a code carry only the modules its song uses, under these rules: score decoding, tonal voices, drums, tempo runs and the playback UI are always present. Only ornaments (arpeggio, vibrato, glide, wavetable interpolation) are optional, and a player missing one plays the note without the ornament, at the same pitch, timing and length. Measured on Katamari, all four ornaments cost 110 bytes together: arpeggio 42, glide 35, interpolation 16, vibrato 16. Typical MOD songs use some of them, so the expected saving is 0 to 60 bytes, not enough to justify a test-vector matrix in v1.
@@ -218,5 +227,4 @@ Version 1 uses one fixed player per codec, carrying every module. A later codec 
 ## Open items
 
 - Whether Chrome opens a pasted `data:text/html` URL. Firefox explicitly allows typed and pasted ones. iOS Safari ran a pasted `data:text/html;base64` URL on 2026-12-17; the percent-encoded form is expected to behave the same.
-- Lock-screen metadata on iOS for Web Audio playback.
 - Fixed cost on Katamari after the split (toolkit, 2026-12-18): head 578 B, player 1,150 B, settings 92 B, 1,820 B in all, 217 B more than the pre-v1 code.
