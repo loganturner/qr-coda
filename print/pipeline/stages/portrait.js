@@ -2,16 +2,16 @@
 //
 // card.portrait.commons: a Wikimedia Commons file title ("File:...jpg"), fetched as a standard-width
 //   thumbnail with its license recorded in provenance/<id>.json. Or card.portrait.file: a local image.
-// card.portrait.mask: "auto" removes the background with rembg (Python, external; the only non-JS step,
-//   skipped when the mask file already exists), "none" keeps the background and the art stage fades it
-//   with an oval vignette (use for painted backgrounds rembg can't separate), or a path to a mask image.
+// card.portrait.mask: "auto" removes the background with a U²-Net model run in-process (lib/mask.js, the
+//   same models and processing as rembg; skipped when the mask file already exists), "none" keeps the background and the art stage fades it
+//   with an oval vignette (use for painted backgrounds the model can't separate), or a path to a mask image.
 import fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { writeMask } from '../lib/mask.js';
 import * as commons from '../lib/commons.js';
-import { isGap, provenance, PIPELINE } from '../lib/deck.js';
+import { isGap, provenance } from '../lib/deck.js';
 
 export default {
-  name: 'portrait', scope: 'card', version: 1, code: ['stages/portrait.js', 'tools/mask.py'], keys: ['portrait.commons', 'portrait.file', 'portrait.mask'],
+  name: 'portrait', scope: 'card', version: 1, code: ['stages/portrait.js', 'lib/mask.js'], keys: ['portrait.commons', 'portrait.file', 'portrait.mask'],
   describe: 'Fetch the portrait and its background mask (portraits/<id>.jpg, .mask.png)',
   gaps(card) {
     const p = card.portrait || {}, g = [];
@@ -38,7 +38,7 @@ export default {
     }
     const mask = ctx.p('portraits', card.id + '.mask.png');
     if (p.mask === 'auto' && !fs.existsSync(mask)) {
-      execFileSync('python3', ['-I', `${PIPELINE}/tools/mask.py`, img, mask, p.maskModel || 'u2net_human_seg'], { stdio: 'inherit' });
+      await writeMask(img, mask, p.maskModel || 'u2net_human_seg');
     }
     return { fetched: !!info };
   },

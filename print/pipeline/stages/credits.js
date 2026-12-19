@@ -23,7 +23,7 @@ export default {
     L.push('', '## Portraits', '', '| Card | File | Artist, date | License | Notes |', '|---|---|---|---|---|');
     for (const c of ctx.deck.cards) {
       const p = prov[c.id].portrait || {}, cp = c.portrait || {};
-      const notes = [cp.mirror && 'mirrored to face the text', cp.mask === 'none' && 'oval vignette', cp.mask === 'auto' && 'background removed (rembg)', cp.note].filter(Boolean).join('; ');
+      const notes = [cp.mirror && 'mirrored to face the text', cp.mask === 'none' && 'oval vignette', cp.mask === 'auto' && 'background removed (U²-Net mask)', cp.note].filter(Boolean).join('; ');
       const link = p.title ? `[${esc(p.title)}](https://commons.wikimedia.org/wiki/${encodeURI(p.title.replace(/ /g, '_'))})` : esc(cp.file || '');
       L.push(`| ${esc(c.composer)} | ${link} | ${esc(p.artist)}${p.date ? ', ' + esc(p.date) : ''} | ${esc(p.license)} | ${notes} |`);
     }
