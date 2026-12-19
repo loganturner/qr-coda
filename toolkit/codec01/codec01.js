@@ -45,7 +45,7 @@ function makePlayer(J) {
   const hd = `${m.title ? `<h3>${q(m.title)}</h3>` : ''}${sub}`;
   const top = `(navigator.audioSession||{}).type="playback";${ms}N.innerHTML="${hd}`;
   const page = elem
-    ? `a=new DataView(new ArrayBuffer(44+(n=${len})*2));[1179011410,36+n*2,1163280727,544501094,16,65537,44100,88200,1048578,1635017060,n*2].map((v,i)=>a.setUint32(i*4,v,1));for(i=0;i<n;)a.setInt16(44+i*2,b[i++]*32767,1);` +
+    ? `a=new DataView(new ArrayBuffer(44+(n=${len})*2));[1179011410,36+n*2,1163280727,544501094,16,65537,44100,88200,1048578,1635017060,n*2].map((v,i)=>a.setUint32(i*4,v,1));for(i=0;i<n;)a.setInt16(44+i*2,Math.max(-1,Math.min(1,b[i++]))*32767,1);` +
       `A=new Audio(URL.createObjectURL(new Blob([a])));A.controls=1;${J.loop[0] ? 'A.loop=1;' : ''}` + top + `<p>";N.append(A)`
     : `x=0;g=_=>{x=new AudioContext;q=x.createBufferSource();q.buffer=Z;${J.loop[0] ? `q.loop=1;${Ls ? `q.loopStart=${num(Ls / 44100)};q.loopEnd=Z.duration;` : ''}` : ''}q.connect(x.destination);q.start()};` + top +
       `<p><button onclick=x?x.state==\\"running\\"?x.suspend():x.resume():g()>Play/Pause</button>"`;
@@ -65,11 +65,11 @@ const HEAD = n => "data:text/html,%3Cbody/onload='" + esc(LOADER(n)) + "'id=N%3E
 
 // ---- arithmetic encoder mirroring B (BigInt digits), with the rounding guard from SPEC section 9
 function Coder() {
-  const M = new Map(); let r = 1, low = 0n, nd = 0, cost = 0, near = 1;
+  const M = new Map(); let r = 1, low = 0n, nd = 0, cost = 0, near = 1, nb = 0;
   const get = (k, f) => { let v = M.get(k); if (!v) M.set(k, v = f()); return v };
   const m = +(1 - 2 * P.eps).toFixed(4);
   this.E = (c, j, u, bit) => {
-    let dd = 0; c = c.map((a, i) => { a = get('' + [i, j, a], () => ({p: .5, n: 0})); const w = get('' + [i, u, a.n], () => ({p: P.w0})), x = Math.log(a.p / (1 - a.p)); dd += x * w.p; return [a, w, x] });
+    nb++; let dd = 0; c = c.map((a, i) => { a = get('' + [i, j, a], () => ({p: .5, n: 0})); const w = get('' + [i, u, a.n], () => ({p: P.w0})), x = Math.log(a.p / (1 - a.p)); dd += x * w.p; return [a, w, x] });
     for (; r < 1e5; r *= 10) { low *= 10n; nd++ }
     const h = 1 / (1 + Math.exp(-dd)), y = (r - 2) * h, k = ~~y + 1, b = !!bit;
     if (dd !== 0) near = Math.min(near, Math.abs(y - Math.round(y)));
@@ -77,7 +77,7 @@ function Coder() {
     for (const [a, i, x] of c) { i.p += (b - h) * x * P.lr; a.p += (b * m + P.eps - a.p) / (a.n + P.ad); a.n += a.n < P.lim }
     return b ? 1 : 0;
   };
-  this.finish = () => { for (let z = 10n ** 6n; z >= 1n; z /= 10n) { const v = (low + z - 1n) / z * z; if (v < low + BigInt(Math.floor(r))) return {digits: v.toString().padStart(nd, '0'), bits: cost, near} } };
+  this.finish = () => { for (let z = 10n ** 6n; z >= 1n; z /= 10n) { const v = (low + z - 1n) / z * z; if (v < low + BigInt(Math.floor(r))) return {digits: v.toString().padStart(nd, '0'), bits: cost, near, entries: M.size, decisions: nb} } };
 }
 
 // run a JS text with every free name it assigns kept in `env`
@@ -132,11 +132,15 @@ function encode(J0) {
   const ct = new Coder(); let s = '';
   for (const ch of pl.text) { const y = ch.charCodeAt(0); for (let j = 1, i = 6; i >= 0; i--) { const b = y >> i & 1; ct.E([1, 2, 3, 0].map(i => i && s.slice(-i)), j, undefined, b); j = j * 2 + b } s += ch }
   const player = ct.finish();
+  // SPEC 9a: decoder state and work caps, so a small device can decode any card
+  const CAP = 1048576, entries = {settings: set.entries, score: score.entries, player: player.entries}, decisions = set.decisions + score.decisions + player.decisions;
+  const over_cap = [...Object.entries(entries).filter(([, n]) => n > CAP).map(([k, n]) => `${k} stream needs ${n} decoder contexts`), ...(decisions > CAP ? [`payload needs ${decisions} binary decisions`] : [])]
+    .map(x => x + `, over the ${CAP} cap (SPEC 9a)`);     // front ends must refuse or shrink such a song
   const S = 14 + set.digits.length, O = S + score.digits.length; if (O > 99999) throw Error('streams too long');
   const D = '1' + '01' + '0' + String(S).padStart(5, '0') + String(O).padStart(5, '0') + set.digits + score.digits + player.digits;
   const head = HEAD(pl.text.length), bits = 20 + 8 * head.length + 18 + Math.floor(D.length / 3) * 10 + [0, 4, 7][D.length % 3];
   return {J, D, pl, fl, bits, limit: 23648, spare_bytes: +((23648 - bits) / 8).toFixed(1), head: head.length, headText: head, settings_bytes: +(set.bits / 8).toFixed(1), score_bytes: +(score.bits / 8).toFixed(1),
-          player_bytes: +(player.bits / 8).toFixed(1), guard: Math.min(set.near, score.near, player.near), env};
+          player_bytes: +(player.bits / 8).toFixed(1), guard: Math.min(set.near, score.near, player.near), entries, decisions, over_cap, env};
 }
 
 // decode the digits with the real loader and player, as a browser would, and the settings stream with the loader's
@@ -159,6 +163,7 @@ if (require.main === module) {
   const J = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
   if (process.argv[3] == '--pcm') { const r = encode(J); fs.writeFileSync(process.argv[4], Buffer.from(render(r).buffer)); process.exit() }
   const r = encode(J), out = {bits: r.bits, limit: r.limit, spare_bytes: r.spare_bytes, head: r.head, player: r.player_bytes, settings: r.settings_bytes, score: r.score_bytes, song: +(r.settings_bytes + r.score_bytes).toFixed(1), digits: r.D.length, guard: +r.guard.toExponential(2), verified: null};
+  out.over_cap = r.over_cap; if (r.over_cap.length) { console.error(r.over_cap.join('\n')); process.exitCode = 1 }
   if (process.argv[3]) { out.verified = verify(r.D, r.J, r.pl, r.fl); fs.writeFileSync(process.argv[3] + '.player.js', r.pl.text); fs.writeFileSync(process.argv[3] + '.head', r.headText); fs.writeFileSync(process.argv[3] + '.digits', r.D) }
   console.log(JSON.stringify(out));
 }
