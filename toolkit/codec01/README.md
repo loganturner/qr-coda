@@ -1,8 +1,9 @@
 # Codec 01 reference encoder
 
-Implements codec 01 of the QR Coda format (`format/SPEC.md`, draft 0.6):
+Implements Bagatelle 0.1, codec 01 of the QR Coda package (`format/SPEC.md` draft 0.7 and
+`format/bagatelle/BAGATELLE.md`):
 
-- a 14-digit header `V C F S O`
+- a 19-digit header `V C F S O E`
 - a **settings stream** (metadata first, then every setting the renderer needs), digits 14 to `S`
 - a **score stream**, digits `S` to `O`
 - a **player stream** from `O`: this song's player text, with its settings written in as literals
@@ -18,7 +19,15 @@ stream; other players read the settings stream, then the score, and never run th
 `codec01.js`. The report's `verified` is true only when all three streams decode back exactly: the
 player text and score through the real loader and player, run as a browser would, and every settings
 field through the loader's own decoder. `guard` is the closest any coding decision came to a rounding
-boundary (SPEC section 9); anything under 1e-9 should be re-encoded.
+boundary. The encoder keeps it at 1e-7 or more (package section 4) by re-encoding with a harmless change to
+the stream that missed: gain one step lower (settings), channel order rotated (score) or a trailing `;`
+(player).
+
+The encoder also enforces what Bagatelle requires of a card. It checks every range in section 2 and
+refuses a song outside them. It counts decoder contexts and binary decisions against the section 5 caps;
+the shared core treats a song over a cap as not fitting, so the note search drops more notes. It writes
+the player's literals exactly (`String(x)`, no rounding), so the page renders the same binary32 samples
+as `format/ref/render.js`. Metadata is NFC Unicode; the player text stays ASCII with `\u` escapes.
 
 ## Playback output (SPEC 3.5)
 

@@ -14,7 +14,7 @@ const P = {lr: .01, lim: 3, ad: 1.1, w0: .2, eps: .005};
 // ---- tailored player (format v1): this song's settings written in as literals; the song stream still carries
 // the same settings for players that do not run the page. 
 function makePlayer(J) {
-  const num = x => String(+(+x).toPrecision(6)).replace(/^0\./, '.').replace(/^-0\./, '-.');
+  const num = x => String(+x).replace(/^0\./, '.').replace(/^-0\./, '-.');     // exact: the player must render bit for bit what the settings say
   const F = J.flags, nv = J.voices.length, ton = J.waves.length > 0, dr = J.drums.length > 0, N = F.w32 ? 32 : 16;
   let Q = 8; while (Q < 8 * nv) Q *= 2;
   const runs = J.runs.map(([n, k, d, e]) => [n, k, d / 256, e / 256]);
@@ -33,9 +33,9 @@ function makePlayer(J) {
   const dec = `S=[];for(q=0;q<${J.C};q++)for(S[q]=e=[],l=[],o=w=A=0,u=S[q-1]||e,t=0;t<${J.T};e[t++]=y)if(g=t-o,X=[e.slice(-16),[l.slice(-3),g],[l.slice(-6),g],l.slice(-16),[e[t-256],e[t-128]],[u[t],l.slice(-1)],[g,w,t&15],e.slice(-24),[l.slice(-8),g],[u[t],u[t-1],u[t+1]],[q,t>>6],[u[t],g],[l.slice(-1),g],[e[t-64],e[t-65]]],y=0,B(X,0,e[t-1]>0?.1:.2)){for(y=1;y<128;)y+=y+B(X,y,.3);l.push(y-=128);w=g;o=t;if(y>1){for(X[0]=A,A=1;A<${Q};)A+=A+B(X,-A,.5);y+=(A-=${Q})*128}}`;
   const ren = (one ? '' : `R=[];[${runs.map(r => '[' + r.map(x => num(x)).slice(0, r[3] ? 4 : 3) + ']')}].map(([n,k,d,e])=>{for(;n--;${runs.some(r => r[3]) ? 'd+=e||0' : ''})R.push([k,d])});`) +
     (ton ? `W=${JSON.stringify(J.waves.map(w => w.join('')).join())}.split(",").map(w=>[...w].map(x=>x/4.5-1));` : '') +
-    `Z=new AudioBuffer({length:${len},sampleRate:44100});b=Z.getChannelData(0);S.map(e=>{E=o=${F.glide ? 'f=' : ''}0;${dr ? 'Xs=2463534242;' : ''}${one ? `h=${runs[0][1]};d=${num(runs[0][2])};` : ''}let i=0,s=0,P=0,V=0,w,${F.arps ? 'a=[0],' : ''}${dr ? 'I,L,T,G,H,J,' : ''}x,K,F,n,r;e.map((c,t)=>{${one ? '' : '[h,d]=R[t];'}if(n=c&127){${F.glide ? 'f=n<100&s>1&s<100&t-o<3&(n-s)**2<9?s-n:0;' : ''}s==n||(o=t);s=n;V=${num(gain)}*2**(-(c>>7&7)/2);${ton && dr ? `if(s>99){${setD}}else{${setV}}` : `if(s>1){${dr ? setD : setV}}`}K=Math.exp(-K/44100)}for(k=h;k--;${F.glide ? 'f-=Math.sign(f)' : ''}){${ton ? `F=2**((${pit})/12)*${f0.toPrecision(6).replace(/^0/, '')};` : ''}n=(E+=d)-i|0;if(s<2|V<1e-4)i+=n;else for(;n--;V*=K)b[i++]+=V*${ton && dr ? `(s>99?${drum}:${wave})` : ton ? wave : `(${drum})`}}})})`;
-  const m = J.meta || {}, q = x => (x || '').replace(/[<&"\\]/g, '');
-  const ms = m.title || m.artist ? `try{navigator.mediaSession.metadata=new MediaMetadata(${JSON.stringify(Object.assign({}, m.title ? {title: m.title} : {}, m.artist ? {artist: m.artist} : {}))})}catch(e){}` : '';
+    `Z=new AudioBuffer({length:${len},sampleRate:44100});b=Z.getChannelData(0);S.map(e=>{E=o=${F.glide ? 'f=' : ''}0;${dr ? 'Xs=2463534242;' : ''}${one ? `h=${runs[0][1]};d=${num(runs[0][2])};` : ''}let i=0,s=0,P=0,V=0,w,${F.arps ? 'a=[0],' : ''}${dr ? 'I,L,T,G,H,J,' : ''}x,K,F,n,r;e.map((c,t)=>{${one ? '' : '[h,d]=R[t];'}if(n=c&127){${F.glide ? 'f=n<100&s>1&s<100&t-o<3&(n-s)**2<9?s-n:0;' : ''}s==n||(o=t);s=n;V=${num(gain)}*2**(-(c>>7&7)/2);${ton && dr ? `if(s>99){${setD}}else{${setV}}` : `if(s>1){${dr ? setD : setV}}`}K=Math.exp(-K/44100)}for(k=h;k--;${F.glide ? 'f-=Math.sign(f)' : ''}){${ton ? `F=2**((${pit})/12)*${num(f0)};` : ''}n=(E+=d)-i|0;if(s<2|V<1e-4)i+=n;else for(;n--;V*=K)b[i++]+=V*${ton && dr ? `(s>99?${drum}:${wave})` : ton ? wave : `(${drum})`}}})})`;
+  const m = J.meta || {}, ua = t => t.replace(/[^\x20-\x7e]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')), q = x => ua((x || '').normalize('NFC').replace(/[<&"\\]/g, ''));
+  const ms = m.title || m.artist ? `try{navigator.mediaSession.metadata=new MediaMetadata(${ua(JSON.stringify(Object.assign({}, m.title ? {title: m.title.normalize('NFC')} : {}, m.artist ? {artist: m.artist.normalize('NFC')} : {})))})}catch(e){}` : '';
   // output (SPEC 3.5): an audio element playing a WAV of the buffer gives scrubbing and skip buttons on iOS but can only
   // loop the whole song, so it is used when the song ends or loops from the start; Web Audio keeps a mid-song loop point
   const elem = J.output == 'element' || (J.output != 'webaudio' && !(J.loop[0] && Ls));
@@ -88,9 +88,13 @@ const stubs = () => ({N: {innerText: '', style: {}}, AudioBuffer: AB, MediaMetad
 // field values in the order the player reads them; [value, width]
 function fields(J) {
   const f = [], push = (v, w) => { if (!(Number.isInteger(v) && v >= 0 && v < 2 ** w)) throw Error(`field out of range: ${v} in ${w} bits`); f.push([v, w]) };
-  const str = s => { s = s || ''; if (!/^[\x20-\x7e]{0,63}$/.test(s)) throw Error('metadata must be printable ASCII, 63 characters at most'); push(s.length, 6); for (const ch of s) push(ch.charCodeAt(0), 7) };
+  const str = s => {     // package 5: NFC, units 32-126 as 7 bits, any other scalar value as 127 then 21 bits
+    const u = [...(s || '').normalize('NFC')]; if (u.length > 63) throw Error('metadata: 63 characters at most');
+    push(u.length, 6); for (const ch of u) { const c = ch.codePointAt(0); if (c < 32 || (c >= 127 && c < 160) || (c >= 0xd800 && c < 0xe000)) throw Error('metadata: no control characters'); if (c < 127) push(c, 7); else { push(127, 7); push(c, 21) } }
+  };
   const m = J.meta || {}, has = [m.title, m.artist, m.deck != null, m.card != null];
   push(has.reduce((a, x) => a * 2 + (x ? 1 : 0), 0), 4); if (has[0]) str(m.title); if (has[1]) str(m.artist); if (has[2]) push(m.deck, 10); if (has[3]) push(m.card, 10);
+  push(0, 1);     // metadata extension records: none
   push(J.C - 1, 5); push(J.T, 16); push(J.runs.length, 8);
   for (const [n, k, d, e] of J.runs) { push(n, 16); push(k, 5); push(d, 20); push((e + 2 ** 16) % 2 ** 16, 16) }
   push(J.loop[0] ? 1 : 0, 1); push(J.loop[1], 16); push(J.gain, 10); push((J.tune + 4096) % 4096, 12);
@@ -100,6 +104,7 @@ function fields(J) {
   push(J.drums.length, 5); for (const d of J.drums) for (const x of d) push(x, 4);
   if (J.roles.length != J.C) throw Error('one role per channel'); for (const x of J.roles) push(x, 3);
   push(J.programs ? 1 : 0, 1); if (J.programs) for (const x of J.programs) push(x, 7);
+  push(0, 1);     // codec extension records: none
   return f;
 }
 
@@ -111,20 +116,55 @@ function normalize(J) {
   J.gain = Math.min(1023, Math.max(1, Math.round(J.gain * 1024)));
   J.tune = Math.round(J.tune); J.roles = J.roles || J.score.map(() => 0);
   if (J.runs.reduce((a, r) => a + r[0], 0) != J.T) throw Error('runs must cover every row');
+  checkRanges(J);
   return J;
 }
 
+// Bagatelle 0.1 sections 2, 3 and 5: every MUST range, so the encoder refuses what a decoder would reject
+function checkRanges(J) {
+  const bad = m => { throw Error('out of range (Bagatelle 2/5): ' + m) }, F = J.flags, dig = x => Number.isInteger(x) && x >= 0 && x <= 9;
+  if (J.C < 1 || J.C > 32) bad(`${J.C} channels (1 to 32)`);
+  if (J.T < 1 || J.T > 65535) bad(`${J.T} rows (1 to 65,535)`);
+  if (J.C * J.T > 2 ** 20) bad(`channels x rows = ${J.C * J.T} (at most 1,048,576)`);
+  if (!J.runs.length || J.runs.length > 255) bad(`${J.runs.length} tempo runs`);
+  let E = 0;
+  for (const [n, k, d0, e] of J.runs) for (let i = 0, d = d0 / 256; i < n; i++, d += e / 256) { if (!(d >= 1 && d < 4096)) bad(`samples per tick ${d} (1 to under 4,096)`); for (let z = 0; z < k; z++) E += d }
+  if (Math.floor(E) + 9 > 2 ** 25) bad(`length ${Math.floor(E) + 9} samples (at most 2^25, about 12.7 minutes)`);
+  if (J.loop[0] ? J.loop[1] >= J.T : J.loop[1] !== 0) bad('loop start row');
+  if (J.gain < 1 || J.gain > 1023) bad('gain'); if (J.tune < -2048 || J.tune > 2047) bad('tune');
+  if (J.waves.length > 10 || J.waves.some(w => !w.every(dig))) bad('waves: at most 10, points 0 to 9');
+  if (J.voices.length > 16 || J.voices.some(v => v[0] >= J.waves.length || !dig(v[1]) || (F.arps && (v[2] > 35 || v[3] > 35)))) bad('voices: at most 16, wave in range, decay 0 to 9, steps 0 to 35');
+  if (J.drums.length > 28 || J.drums.some(d => d.length != 5 || !d.every(dig))) bad('drums: at most 28, five digits 0 to 9');
+  if (J.roles.some(r => !(r >= 0 && r <= 4))) bad('roles 0 to 4');
+  for (const r of J.score) for (const c of r) { const n = c & 127; if (n > 1 && n < 100 ? c >> 10 >= J.voices.length : n >= 100 && n - 100 >= J.drums.length) bad(`cell ${c} names a missing voice or drum`) }
+}
+
 // settings field reader context: (width, prefix), mixer key .6 (SPEC 6a)
+// Package 4: every coding decision must sit at least 1e-7 from a rounding boundary, so decoders on any libm agree.
+// When one doesn't, re-encode with a harmless change to that stream: settings, gain one step (0.1%) lower; score,
+// channel order rotated; player, a trailing ';'.
+const MARGIN = 1e-7;
 function encode(J0) {
-  const J = normalize(J0), G = J.score; let Q = 8; while (Q < 8 * J.voices.length) Q *= 2;
+  let tweak = {gain: 0, rot: 0, pad: 0};
+  for (let tries = 0; ; tries++) {
+    const r = encode1(J0, tweak);
+    if (r.near.settings >= MARGIN && r.near.score >= MARGIN && r.near.player >= MARGIN) return r;
+    if (tries > 12) throw Error('could not keep the 1e-7 coding margin');
+    tweak = {gain: tweak.gain + (r.near.settings < MARGIN), rot: tweak.rot + (r.near.score < MARGIN), pad: tweak.pad + (r.near.player < MARGIN)};
+  }
+}
+function encode1(J0, tw) {
+  let Jt = J0;
+  if (tw.rot) { const C = J0.score.length, k = tw.rot % C, rot = a => a && [...a.slice(C - k), ...a.slice(0, C - k)]; Jt = {...J0, score: rot(J0.score), roles: rot(J0.roles)}; }
+  const J = normalize(Jt); if (tw.gain) J.gain = Math.max(1, J.gain - tw.gain); const G = J.score; let Q = 8; while (Q < 8 * J.voices.length) Q *= 2;
   const nb = Math.log2(Q), depth = j => 31 - Math.clz32(j);
-  const fl = fields(J), pl = makePlayer(J);
+  const fl = fields(J), pl = makePlayer(J); if (tw.pad) { pl.text += ';'.repeat(tw.pad); }
   // settings stream (metadata first)
   const cf = new Coder();
   for (const [v, w] of fl) for (let y = 1, i = w - 1; i >= 0; i--) { const b = Math.floor(v / 2 ** i) % 2; cf.E([w], y, .6, b); y = y * 2 + b }
   const set = cf.finish();
   // score stream: run the player's decoding part with B answering from the song
-  const cs = new Coder(), env = stubs(); env.D = '0'.repeat(14);
+  const cs = new Coder(), env = stubs(); env.D = '0'.repeat(19);
   env.B = (c, j, u) => { const y = G[env.q][env.t], n = y & 127, at = y >> 7; return cs.E(c, j, u, j === 0 ? +(y > 0) : j > 0 ? n >> (6 - depth(j)) & 1 : at >> (nb - 1 - depth(-j)) & 1) };
   new Function('c_', 'with(c_){' + pl.head + '}')(scoped(env));
   const score = cs.finish();
@@ -136,11 +176,11 @@ function encode(J0) {
   const CAP = 1048576, entries = {settings: set.entries, score: score.entries, player: player.entries}, decisions = set.decisions + score.decisions + player.decisions;
   const over_cap = [...Object.entries(entries).filter(([, n]) => n > CAP).map(([k, n]) => `${k} stream needs ${n} decoder contexts`), ...(decisions > CAP ? [`payload needs ${decisions} binary decisions`] : [])]
     .map(x => x + `, over the ${CAP} cap (SPEC 9a)`);     // front ends must refuse or shrink such a song
-  const S = 14 + set.digits.length, O = S + score.digits.length; if (O > 99999) throw Error('streams too long');
-  const D = '1' + '01' + '0' + String(S).padStart(5, '0') + String(O).padStart(5, '0') + set.digits + score.digits + player.digits;
+  const S = 19 + set.digits.length, O = S + score.digits.length, E = O + player.digits.length; if (E > 99999) throw Error('streams too long');
+  const p5 = x => String(x).padStart(5, '0'), D = '1' + '01' + '0' + p5(S) + p5(O) + p5(E) + set.digits + score.digits + player.digits;     // package draft 0.7: V C F S O E
   const head = HEAD(pl.text.length), bits = 20 + 8 * head.length + 18 + Math.floor(D.length / 3) * 10 + [0, 4, 7][D.length % 3];
   return {J, D, pl, fl, bits, limit: 23648, spare_bytes: +((23648 - bits) / 8).toFixed(1), head: head.length, headText: head, settings_bytes: +(set.bits / 8).toFixed(1), score_bytes: +(score.bits / 8).toFixed(1),
-          player_bytes: +(player.bits / 8).toFixed(1), guard: Math.min(set.near, score.near, player.near), entries, decisions, over_cap, env};
+          player_bytes: +(player.bits / 8).toFixed(1), guard: Math.min(set.near, score.near, player.near), near: {settings: set.near, score: score.near, player: player.near}, tweak: tw, entries, decisions, over_cap, env};
 }
 
 // decode the digits with the real loader and player, as a browser would, and the settings stream with the loader's
@@ -151,7 +191,7 @@ function verify(D, J, pl, fl) {
   if (text !== pl.text) return false;
   new Function('c_', 'with(c_){' + pl.head + '}')(ctx);
   if (!(env.S.length == J.C && env.S.every((a, q) => a.every((v, t) => v === J.score[q][t])))) return false;
-  env.M = {}; env.v = 0; env.r = 1; env.p = 14; const rd = new Function('c_', 'with(c_){for(y=1;y<2**w;)y+=y+B([w],y,.6);return y-2**w}');
+  env.M = {}; env.v = 0; env.r = 1; env.p = 19; const rd = new Function('c_', 'with(c_){for(y=1;y<2**w;)y+=y+B([w],y,.6);return y-2**w}');
   return fl.every(([v, w]) => (env.w = w, rd(ctx)) === v);     // names inside with() resolve to env, so pass w there
 }
 

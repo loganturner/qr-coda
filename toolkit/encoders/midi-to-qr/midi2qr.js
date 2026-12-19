@@ -182,9 +182,23 @@ export function buildSong(buf, cfg, name = 'song') {
   return S;
 }
 
+// Bagatelle 0.1 limits a song to 2^25 samples (about 12.7 minutes), 65,535 rows and 2^20 cells; a longer song is
+// cut at the point that fits, and the cut is reported in the grid info.
+const MAXLEN = (2 ** 25 - 9) / SR;
+function fitSong(buf, cfg, name) {
+  let S = buildSong(buf, cfg, name);
+  for (let i = 0; i < 6; i++) {
+    const over = Math.max(S.length / (MAXLEN - 1), S.T / 65535, S.C * S.T / 2 ** 20);
+    if (over <= 1) return S;
+    const end = (cfg.start || 0) + (S.length / over) * .98;
+    S = buildSong(buf, { ...cfg, end: Math.min(cfg.end ?? 1e9, end) }, name); S.gridinfo += `, cut at ${end.toFixed(0)} s to fit Bagatelle's length limits`;
+  }
+  throw new Error('could not fit the song within Bagatelle\'s length limits; set "end"');
+}
+
 export class MidiJob {
   constructor(buf, cfg = {}, name) {
-    this.cfg = cfg; const S = this.S = buildSong(buf, cfg, name), k = S.ticks; let tol = cfg.timing_tolerance;
+    this.cfg = cfg; const S = this.S = fitSong(buf, cfg, name), k = S.ticks; let tol = cfg.timing_tolerance;
     if (tol) this.runs = fitRuns(S.dur, k, tol);
     else for (tol of [.015, .025, .04, .06, .08]) { this.runs = fitRuns(S.dur, k, tol); if (this.runs.length <= 40) break; }     // each run costs about 7 bytes
     if (this.runs.length > 255) throw new Error('tempo map too complex; try "grid": "time"');
