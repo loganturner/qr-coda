@@ -46,7 +46,7 @@ function makePlayer(J) {
   const top = `(navigator.audioSession||{}).type="playback";${ms}N.innerHTML="${hd}`;
   const page = elem
     ? `a=new DataView(new ArrayBuffer(44+(n=${len})*2));[1179011410,36+n*2,1163280727,544501094,16,65537,44100,88200,1048578,1635017060,n*2].map((v,i)=>a.setUint32(i*4,v,1));for(i=0;i<n;)a.setInt16(44+i*2,b[i++]*32767,1);` +
-      `A=new Audio(URL.createObjectURL(new Blob([a])));A.controls=1;${J.loop[0] ? 'A.loop=1;' : ''}` + top + `";N.append(A)`
+      `A=new Audio(URL.createObjectURL(new Blob([a])));A.controls=1;${J.loop[0] ? 'A.loop=1;' : ''}` + top + `<br>";N.append(A)`
     : `x=0;g=_=>{x=new AudioContext;q=x.createBufferSource();q.buffer=Z;${J.loop[0] ? `q.loop=1;${Ls ? `q.loopStart=${num(Ls / 44100)};q.loopEnd=Z.duration;` : ''}` : ''}q.connect(x.destination);q.start()};` + top +
       `<p><button onclick=x?x.state==\\"running\\"?x.suspend():x.resume():g()>Play/Pause</button>"`;
   const head = 'M={};v=0;r=1;p=+D.slice(4,9);' + dec + ';';
