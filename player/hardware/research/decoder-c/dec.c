@@ -1,0 +1,80 @@
+// Experimental C port of format/ref/decode.js: codec 01 settings and score streams.
+// Purpose: check that a non-JS decoder can match the reference bit for bit, and measure its state.
+// Contexts are kept as 64-bit FNV-1a hashes of the JavaScript array-to-string key (SPEC 6a), not as strings.
+// Usage: dec <file holding a code>   prints the score cells, one per line (channel-major), and stats on stderr.
+// Not tuned: it formats every key with snprintf. A device build would hash the key parts directly.
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <stdint.h>
+#include <time.h>
+typedef struct { uint64_t k; double p; uint8_t n, used; } Ent;
+static Ent *H; static size_t HN, HC; static const char *D; static size_t DL;
+static uint64_t fnv(const char *s, size_t n){ uint64_t h=1469598103934665603ULL; for(size_t i=0;i<n;i++){h^=(uint8_t)s[i]; h*=1099511628211ULL;} return h?h:1; }
+static Ent *get(const char *s, size_t n, double p0){ uint64_t k=fnv(s,n); size_t i=k&(HC-1);
+  while(H[i].used){ if(H[i].k==k) return &H[i]; i=(i+1)&(HC-1);} H[i].used=1;H[i].k=k;H[i].p=p0;H[i].n=0;HN++; return &H[i]; }
+typedef struct { double v,r; size_t p; } St;
+#define MAXC 16
+// a context value is pre-rendered as text (JS array-to-string)
+static int B(St *st, char ctx[][512], int nc, long j, const char *u){
+  Ent *a[MAXC], *w[MAXC]; double x[MAXC], d=0; char key[600];
+  for(int i=0;i<nc;i++){ int n=snprintf(key,600,"%d,%ld,%s",i,j,ctx[i]); a[i]=get(key,n,0.5);
+    n=snprintf(key,600,"%d,%s,%d",i,u,a[i]->n); w[i]=get(key,n,0.2); x[i]=log(a[i]->p/(1-a[i]->p)); d+=x[i]*w[i]->p; }
+  for(;st->r<1e5;st->r*=10){ double dg = st->p<DL ? D[st->p]-'0' : NAN; st->p++; st->v=st->v*10+dg; }
+  double h=1/(1+exp(-d)); double kk=(double)(int32_t)(int64_t)((st->r-2)*h)+1; int b=st->v<kk;
+  if(b) st->r=kk; else { st->v-=kk; st->r-=kk; }
+  for(int i=0;i<nc;i++){ w[i]->p+=(b-h)*x[i]*0.01; a[i]->p+=(b*0.99+0.005-a[i]->p)/(a[i]->n+1.1); a[i]->n+=a[i]->n<3; }
+  return b; }
+static St S0; static char C1[1][512];
+static long f(int wd){ long y=1, lim=1L<<wd; while(y<lim){ snprintf(C1[0],512,"%d",wd); y+=y+B(&S0,C1,1,y,"0.6"); } return y-lim; }
+// append a list of ints (with "undefined" as empty) to buf
+static char *cat(char *o, const long *v, const char *def, int n, int *first){ for(int i=0;i<n;i++){ if(!*first) *o++=','; *first=0; if(def[i]) o+=sprintf(o,"%ld",v[i]); } *o=0; return o; }
+int main(int argc,char**argv){
+  FILE *fp=fopen(argv[1],"rb"); static char buf[20000]; size_t n=fread(buf,1,sizeof buf-1,fp); buf[n]=0;
+  char *m=strstr(buf,"'id=N%3E"); D=m+8; DL=0; while(D[DL]>='0'&&D[DL]<='9') DL++;
+  HC=1<<21; H=calloc(HC,sizeof(Ent)); clock_t t0=clock();
+  int S=atoi((char[]){D[4],D[5],D[6],D[7],D[8],0});
+  S0=(St){0,1,14};
+  long has=f(4); if(has&8){long L=f(6); while(L--) f(7);} if(has&4){long L=f(6); while(L--) f(7);} if(has&2) f(10); if(has&1) f(10);
+  long C=f(5)+1, T=f(16), nr=f(8); for(long i=0;i<nr;i++){f(16);f(5);f(20);f(16);} f(1);f(16);f(10);f(12);
+  long fl=f(5); int N=(fl&16)?32:16; long nw=f(4); for(long i=0;i<nw*N;i++) f(4);
+  long nv=f(5); for(long i=0;i<nv;i++){f(4);f(4); if(fl&1){f(6);f(6);}} long nd=f(5); for(long i=0;i<nd*5;i++) f(4);
+  for(long q=0;q<C;q++) f(3); if(f(1)) for(long i=0;i<nv;i++) f(7);
+  size_t setEntries=HN; memset(H,0,HC*sizeof(Ent)); HN=0;
+  int Q=8; while(Q<8*nv) Q*=2;
+  St st={0,1,(size_t)S}; long *Sc=calloc(C*T,sizeof(long)); long *l=malloc(sizeof(long)*(T+1)); static char X[14][512];
+  for(long q=0;q<C;q++){ long *e=Sc+q*T, *u=q?Sc+(q-1)*T:e; long nl=0,o=0,w=0,A=0;
+    for(long t=0;t<T;t++){ long g=t-o; int fr; char *p;
+      // e defined for indices < t; u (prev channel) defined for < T, or < t if q==0
+      long ul = q? T : t;
+      long tmp[32]; char df[32]; int k;
+      // 0: e.slice(-16)
+      k=0; for(long i=(t>16?t-16:0);i<t;i++){tmp[k]=e[i];df[k++]=1;} fr=1; cat(X[0],tmp,df,k,&fr);
+      // helper for [l.slice(-n), g]
+      // [l.slice(-n), g]: JS turns [[], g] into ",g"
+      #define LSG(ix,nn) { k=0; for(long i=(nl>nn?nl-nn:0);i<nl;i++){tmp[k]=l[i];df[k++]=1;} fr=1; p=cat(X[ix],tmp,df,k,&fr); sprintf(p,",%ld",g); }
+      LSG(1,3); LSG(2,6);
+      k=0; for(long i=(nl>16?nl-16:0);i<nl;i++){tmp[k]=l[i];df[k++]=1;} fr=1; cat(X[3],tmp,df,k,&fr);
+      tmp[0]=t>=256?e[t-256]:0; df[0]=t>=256; tmp[1]=t>=128?e[t-128]:0; df[1]=t>=128; fr=1; cat(X[4],tmp,df,2,&fr);
+      // [u[t], l.slice(-1)]
+      { char *pp=X[5]; if(t<ul) pp+=sprintf(pp,"%ld",u[t]); *pp++=','; *pp=0; if(nl) sprintf(pp,"%ld",l[nl-1]); }
+      sprintf(X[6],"%ld,%ld,%ld",g,w,t&15);
+      k=0; for(long i=(t>24?t-24:0);i<t;i++){tmp[k]=e[i];df[k++]=1;} fr=1; cat(X[7],tmp,df,k,&fr);
+      LSG(8,8);
+      tmp[0]=t<ul?u[t]:0; df[0]=t<ul; tmp[1]=(t-1>=0&&t-1<ul)?u[t-1]:0; df[1]=(t-1>=0&&t-1<ul); tmp[2]=t+1<ul?u[t+1]:0; df[2]=t+1<ul; fr=1; cat(X[9],tmp,df,3,&fr);
+      sprintf(X[10],"%ld,%ld",q,t>>6);
+      { char *pp=X[11]; if(t<ul) pp+=sprintf(pp,"%ld",u[t]); sprintf(pp,",%ld",g); }
+      { char *pp=X[12]; if(nl) pp+=sprintf(pp,"%ld",l[nl-1]); sprintf(pp,",%ld",g); }
+      tmp[0]=t>=64?e[t-64]:0; df[0]=t>=64; tmp[1]=t>=65?e[t-65]:0; df[1]=t>=65; fr=1; cat(X[13],tmp,df,2,&fr);
+      long y=0;
+      if(B(&st,X,14,0,(t>0&&e[t-1]>0)?"0.1":"0.2")){
+        for(y=1;y<128;) y+=y+B(&st,X,14,y,"0.3");
+        y-=128; l[nl++]=y; w=g; o=t;
+        if(y>1){ sprintf(X[0],"%ld",A); for(A=1;A<Q;) A+=A+B(&st,X,14,-A,"0.5"); A-=Q; y+=A*128; }
+      }
+      e[t]=y;
+    } }
+  double secs=(double)(clock()-t0)/CLOCKS_PER_SEC;
+  fprintf(stderr,"C %ld T %ld settingsCtx %zu scoreCtx %zu time %.2fs\n",C,T,setEntries,HN,secs);
+  for(long i=0;i<C*T;i++) printf("%ld\n",Sc[i]); return 0; }
