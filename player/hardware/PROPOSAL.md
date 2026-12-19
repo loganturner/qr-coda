@@ -80,6 +80,17 @@ FPU, and its camera pipeline (MIPI CSI with an ISP) is built for this. Keep the 
 small interface (digits in, PCM out) so it can move to an ESP32-P4 later if instant-on and battery
 life matter more than decode speed.
 
+**Runs on boards people already own.** The core is plain C with only libm, behind digits in and
+PCM out. Around it, every Linux board uses the same pieces: quirc or zbar for the QR, V4L2 for the
+camera, ALSA for sound. So one program builds for a Raspberry Pi (any model from the Zero 2 W up), the
+Luckfox, or a laptop with a USB webcam. Only the camera setup differs (libcamera on Pi Camera modules,
+Rockchip's own on the Luckfox; a USB webcam works the same everywhere). A Pi can also run the reference
+JavaScript decoder in Node, as a cross-check. The ESP32-P4 is the one target that would need its own
+camera and audio code; the core still compiles there.
+
+So the order is: develop and test on a Pi or laptop with a USB webcam, which costs nothing for most
+hobbyists, then make the cheap build on the Luckfox.
+
 Plan, each step small:
 
 1. Finish the C core: decoder (done, exact) plus the codec 01 synth in floats, checked against
