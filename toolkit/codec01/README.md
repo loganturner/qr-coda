@@ -1,6 +1,6 @@
 # Codec 01 reference encoder
 
-Implements Bagatelle 0.1, codec 01 of the QR Coda package (`format/SPEC.md` draft 0.7 and
+Implements Bagatelle 0.2, codec 01 of the QR Coda package (`format/SPEC.md` draft 0.7 and
 `format/bagatelle/BAGATELLE.md`):
 
 - a 19-digit header `V C F S O E`
@@ -28,6 +28,12 @@ refuses a song outside them. It counts decoder contexts and binary decisions aga
 the shared core treats a song over a cap as not fitting, so the note search drops more notes. It writes
 the player's literals exactly (`String(x)`, no rounding), so the page renders the same binary32 samples
 as `format/ref/render.js`. Metadata is NFC Unicode; the player text stays ASCII with `\u` escapes.
+`--no-range-check` skips the range check, only for building must-reject test vectors.
+
+Bagatelle 0.2 settings: a voice's optional 5th value is its vibrato depth digit (×0.055 semitones,
+default 4, written only when the vibrato flag is set); `programs` with `programMode` 1 (per voice) or
+2 (per channel, what midi-to-qr writes); `drumKeys` gives each drum a GM key (midi-to-qr uses each kit
+drum's most common note). mod-to-qr writes neither yet.
 
 ## Playback output (SPEC 3.5)
 

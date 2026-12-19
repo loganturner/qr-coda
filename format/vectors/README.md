@@ -8,4 +8,4 @@ Free cards (own work, CC0) for decoders and validators. More are needed before 1
 | `../validator/fixtures/test-tune` | small two-channel song, element output | valid; player PCM equals `ref/render.js` |
 | `../validator/fixtures/bad-tempo` | samples per tick falls below 1 | invalid (Bagatelle 2, tempo); rejected before the score is decoded |
 
-`large-15x65535` was made with a patched copy of the toolkit encoder before it emitted draft 0.7; the C port (PR 7) decodes it identically (474,719 score contexts).
+All cards here are package draft 0.7, Bagatelle 0.2, from `toolkit/codec01/codec01.js`.

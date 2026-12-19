@@ -1,9 +1,11 @@
 // Codec 01 reference encoder, decoder check and renderer (QR Coda format v1, SPEC.md sections 1, 2 and 6a).
 //   node codec01.js song.json out/prefix     writes prefix.head, prefix.digits, prefix.player.js and prints a JSON report
+//   node codec01.js song.json out/prefix --no-range-check   same, skipping the Bagatelle range checks (for must-reject test vectors only)
 //   node codec01.js song.json --pcm out.f32  renders the song with the real player text (float32 mono, 44.1 kHz)
 // song.json: {meta:{title,artist,deck,card}, C, T, runs:[[rows,ticks,samplesPerTick,perRowChange]] (stored in units of 1/256 sample), loop:[on,startRow],
 //   gain, tune (cents), flags:{w32,interp,vib,glide,arps}, waves:[[digits]], voices:[[wave,decay,arp1,arp2]],
 //   drums:[[5 digits]], roles:[0-4 per channel], programs:null|[GM per voice], score:[[cells per row] per channel],
+//   voices may carry a 5th digit, vibrato depth (default 4); programMode 1 (per voice, default) or 2 (per channel); drumKeys: null|[GM key per drum];
 //   output: optional 'element' | 'webaudio' (page playback, SPEC 3.5; default element unless the loop point is after 0)}
 'use strict';
 const fs = require('fs');
@@ -23,12 +25,13 @@ function makePlayer(J) {
   let E = 0, Ls = 0, t = 0;
   for (const [n, k, d0, e] of runs) for (let i = 0, d = d0; i < n; i++, d += e, t++) { if (t == J.loop[1]) Ls = E | 0; for (let z = k; z--;) E += d }
   const len = (E | 0) + 9;
-  const vs = J.voices.map(v => '' + v[0] + v[1] + (F.arps ? v[2].toString(36) + v[3].toString(36) : '')).join(''), st = F.arps ? 4 : 2;
+  const vd = v => v[4] ?? 4;     // Bagatelle 0.2 vibrato depth digit per voice (x 0.055 semitones; 4 = the old fixed 0.22)
+  const vs = J.voices.map(v => '' + v[0] + v[1] + (F.arps ? v[2].toString(36) + v[3].toString(36) : '') + (F.vib ? vd(v) : '')).join(''), st = (F.arps ? 4 : 2) + (F.vib ? 1 : 0);
   const wv = F.interp ? `(r=w[(x=P%1*${N})|0])+(w[x+1&${N - 1}]-r)*(x%1)` : `w[P%1*${N}|0]`;
   const wave = `(P+=F,${wv})`, drum = `G*((Xs^=Xs<<13,Xs^=Xs>>>17,Xs^=Xs<<5,r=(Xs>>>0)/2**31-1)-(L+=(r-L)*H))+(J&&J*Math.sin(T*Math.sqrt(i-I)))`;
-  const pit = `s${F.glide ? '+f' : ''}${F.arps ? '+a[(h-k-1)%3]' : ''}${F.vib ? '+(t-o>1&&.22*Math.sin(i/919))' : ''}-50`;
+  const pit = `s${F.glide ? '+f' : ''}${F.arps ? '+a[(h-k-1)%3]' : ''}${F.vib ? '+(t-o>1&&Y*Math.sin(i/919))' : ''}-50`;
   const setD = `I=i;L=0;[G,H,K,J,T]=[..."${J.drums.map(d => d.join('')).join('')}"].slice(s*5-500);H=2**-H;[G,J]=[G,J].map(x=>x>0&&2**(x/2-3.5));T*=.0952;K=K*6+2`;
-  const setV = `w=[..."${vs}"].slice((c>>10)*${st});K=.3*2**w[1];${F.arps ? 'a=[0,...w.slice(2,4).map(x=>parseInt(x,36))];' : ''}w=W[w[0]]`;
+  const setV = `w=[..."${vs}"].slice((c>>10)*${st});K=.3*2**w[1];${F.arps ? 'a=[0,...w.slice(2,4).map(x=>parseInt(x,36))];' : ''}${F.vib ? `Y=w[${F.arps ? 4 : 2}]*.055;` : ''}w=W[w[0]]`;
   const f0 = 440 * 2 ** (J.tune / 1200) / 44100, gain = J.gain / 1024;
   const dec = `S=[];for(q=0;q<${J.C};q++)for(S[q]=e=[],l=[],o=w=A=0,u=S[q-1]||e,t=0;t<${J.T};e[t++]=y)if(g=t-o,X=[e.slice(-16),[l.slice(-3),g],[l.slice(-6),g],l.slice(-16),[e[t-256],e[t-128]],[u[t],l.slice(-1)],[g,w,t&15],e.slice(-24),[l.slice(-8),g],[u[t],u[t-1],u[t+1]],[q,t>>6],[u[t],g],[l.slice(-1),g],[e[t-64],e[t-65]]],y=0,B(X,0,e[t-1]>0?.1:.2)){for(y=1;y<128;)y+=y+B(X,y,.3);l.push(y-=128);w=g;o=t;if(y>1){for(X[0]=A,A=1;A<${Q};)A+=A+B(X,-A,.5);y+=(A-=${Q})*128}}`;
   const ren = (one ? '' : `R=[];[${runs.map(r => '[' + r.map(x => num(x)).slice(0, r[3] ? 4 : 3) + ']')}].map(([n,k,d,e])=>{for(;n--;${runs.some(r => r[3]) ? 'd+=e||0' : ''})R.push([k,d])});`) +
@@ -100,10 +103,11 @@ function fields(J) {
   push(J.loop[0] ? 1 : 0, 1); push(J.loop[1], 16); push(J.gain, 10); push((J.tune + 4096) % 4096, 12);
   const F = J.flags; push((F.w32 ? 16 : 0) + (F.interp ? 8 : 0) + (F.vib ? 4 : 0) + (F.glide ? 2 : 0) + (F.arps ? 1 : 0), 5);
   push(J.waves.length, 4); for (const w of J.waves) { if (w.length != (F.w32 ? 32 : 16)) throw Error('wave length'); for (const x of w) push(x, 4) }
-  push(J.voices.length, 5); for (const v of J.voices) { push(v[0], 4); push(v[1], 4); if (F.arps) { push(v[2], 6); push(v[3], 6) } }
+  push(J.voices.length, 5); for (const v of J.voices) { push(v[0], 4); push(v[1], 4); if (F.arps) { push(v[2], 6); push(v[3], 6) } if (F.vib) push(v[4] ?? 4, 4) }
   push(J.drums.length, 5); for (const d of J.drums) for (const x of d) push(x, 4);
   if (J.roles.length != J.C) throw Error('one role per channel'); for (const x of J.roles) push(x, 3);
-  push(J.programs ? 1 : 0, 1); if (J.programs) for (const x of J.programs) push(x, 7);
+  const pm = J.programs ? J.programMode || 1 : 0; push(pm, 2); if (pm) for (const x of J.programs) push(x, 7);     // 0.2: programs per voice (1) or per channel (2)
+  push(J.drumKeys ? 1 : 0, 1); if (J.drumKeys) for (const x of J.drumKeys) push(x, 7);     // 0.2: General MIDI percussion key per drum
   push(0, 1);     // codec extension records: none
   return f;
 }
@@ -116,7 +120,7 @@ function normalize(J) {
   J.gain = Math.min(1023, Math.max(1, Math.round(J.gain * 1024)));
   J.tune = Math.round(J.tune); J.roles = J.roles || J.score.map(() => 0);
   if (J.runs.reduce((a, r) => a + r[0], 0) != J.T) throw Error('runs must cover every row');
-  checkRanges(J);
+  if (!J.skipRangeCheck) checkRanges(J);     // skipRangeCheck: only for making must-reject test vectors
   return J;
 }
 
@@ -136,6 +140,9 @@ function checkRanges(J) {
   if (J.voices.length > 16 || J.voices.some(v => v[0] >= J.waves.length || !dig(v[1]) || (F.arps && (v[2] > 35 || v[3] > 35)))) bad('voices: at most 16, wave in range, decay 0 to 9, steps 0 to 35');
   if (J.drums.length > 28 || J.drums.some(d => d.length != 5 || !d.every(dig))) bad('drums: at most 28, five digits 0 to 9');
   if (J.roles.some(r => !(r >= 0 && r <= 4))) bad('roles 0 to 4');
+  if (F.vib && J.voices.some(v => !dig(v[4] ?? 4))) bad('vibrato depth 0 to 9');
+  if (J.programs && (J.programs.length != ((J.programMode || 1) == 2 ? J.C : J.voices.length) || ![1, 2].includes(J.programMode || 1) || J.programs.some(x => !(x >= 0 && x < 128)))) bad('programs: one 0-127 value per voice (mode 1) or per channel (mode 2)');
+  if (J.drumKeys && (J.drumKeys.length != J.drums.length || J.drumKeys.some(x => !(x >= 0 && x < 128)))) bad('drum keys: one 0-127 value per drum');
   for (const r of J.score) for (const c of r) { const n = c & 127; if (n > 1 && n < 100 ? c >> 10 >= J.voices.length : n >= 100 && n - 100 >= J.drums.length) bad(`cell ${c} names a missing voice or drum`) }
 }
 
@@ -200,7 +207,7 @@ function render(r) { return new Function('S', 'AudioBuffer', 'var R,W,Z,b,E,o,f,
 module.exports = {LOADER, HEAD, encode, verify, normalize, render, makePlayer, fields};
 
 if (require.main === module) {
-  const J = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+  const J = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')); const nr = process.argv.indexOf('--no-range-check'); if (nr > 0) { J.skipRangeCheck = true; process.argv.splice(nr, 1) }
   if (process.argv[3] == '--pcm') { const r = encode(J); fs.writeFileSync(process.argv[4], Buffer.from(render(r).buffer)); process.exit() }
   const r = encode(J), out = {bits: r.bits, limit: r.limit, spare_bytes: r.spare_bytes, head: r.head, player: r.player_bytes, settings: r.settings_bytes, score: r.score_bytes, song: +(r.settings_bytes + r.score_bytes).toFixed(1), digits: r.D.length, guard: +r.guard.toExponential(2), verified: null};
   out.over_cap = r.over_cap; if (r.over_cap.length) { console.error(r.over_cap.join('\n')); process.exitCode = 1 }

@@ -140,6 +140,8 @@ export function buildSong(buf, cfg, name = 'song') {
   S.waves = wl.map(w => WAVES[w]); S.N = 16; S.voices = vkeys.map(([w, d]) => [wl.indexOf(w), d, [0, 0]]);
   S.programs = vk.map(k => { const cnt = new Map(); for (const n of ton) if (key(n) === k) cnt.set(n.prog, (cnt.get(n.prog) || 0) + 1); return [...cnt].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0]; });
   const dk = [...new Set(notes.filter(n => n.ch === 9).map(drum))].sort((a, b) => KN.indexOf(a) - KN.indexOf(b)); S.drums = dk.map(k => KIT[k]);
+  const mode = a => { const m = new Map(); for (const x of a) m.set(x, (m.get(x) || 0) + 1); return [...m].sort((x, y) => y[1] - x[1] || x[0] - y[0])[0]?.[0] ?? 0; };
+  S.drumKeys = dk.map(k => mode(notes.filter(n => n.ch === 9 && drum(n) === k).map(n => n.pitch)));     // GM key each kit drum stands for (Bagatelle 0.2 hint)
   const gmax = Math.max(...notes.map(n => n.gain));
   for (const n of notes) {
     if (n.ch === 9) { n.cell0 = 100 + dk.indexOf(drum(n)); n.voice = 0; }
@@ -177,6 +179,7 @@ export function buildSong(buf, cfg, name = 'song') {
     const ps = notes.filter(n => n.lane === q); if (lanes[q][0] === 9) return 1;
     const med = ps.length ? median(ps.map(n => n.pitch)) : 60, r = ps.length ? fam(ps[0])[2] : 0; return med < 48 ? 2 : r;
   });
+  S.lanePrograms = lanes.map(([c], q) => c === 9 ? 0 : mode(notes.filter(n => n.lane === q).map(n => n.prog)));     // per-channel GM program (0.2, mode 2)
   S.notes = notes.length; S.length = S.dur.reduce((a, b) => a + b, 0) / SR;
   S.title = cfg.title || name.replace(/\.[^.]*$/, '').replace(/_/g, ' ').slice(0, 63);
   return S;
@@ -209,12 +212,14 @@ export class MidiJob {
     const c = this.cfg, roles = S.roles2 || S.roles, C = score.length, title = 'title' in c ? c.title : S.title;
     return { meta: Object.fromEntries([['title', title], ['artist', c.artist]].filter(([, v]) => v)), score: score.map(r => Array.from(r)), runs: this.runs.map(r => [...r]), loop: [1, 0], gain: this.gain, tune: 0,
       flags: { w32: false, interp: true, vib: false, glide: false, arps: false }, waves: S.waves, voices: S.voices.length ? S.voices.map(v => [v[0], v[1], 0, 0]) : [[0, 0, 0, 0]],
-      drums: S.drums, ...(c.output ? { output: c.output } : {}), roles: roles.length >= C ? roles.slice(0, C) : [...roles, ...new Array(C - roles.length).fill(0)], programs: (S.programs2 || S.programs).length ? (S.programs2 || S.programs) : null };
+      drums: S.drums, ...(c.output ? { output: c.output } : {}), roles: roles.length >= C ? roles.slice(0, C) : [...roles, ...new Array(C - roles.length).fill(0)],
+      programs: (() => { const p = S.lanePrograms2 || S.lanePrograms; return p.length >= C ? p.slice(0, C) : [...p, ...new Array(C - p.length).fill(0)]; })(), programMode: 2,
+      drumKeys: S.drumKeys && S.drumKeys.length ? S.drumKeys : null };
   }
   // codec 01 encode of a (reduced) score after dropping unused channels and instruments; full adds the code and a decode check
   enc(score, full = false) {
     let S = this.S, sc = score;
-    if (score.some(r => r.some(v => v > 1))) { let keep, uv; [S, sc, keep, uv] = prune(this.S, score); S.roles2 = keep.map(q => this.S.roles[q]); S.programs2 = uv.map(v => this.S.programs[v]); }
+    if (score.some(r => r.some(v => v > 1))) { let keep, uv; [S, sc, keep, uv] = prune(this.S, score); S.roles2 = keep.map(q => this.S.roles[q]); S.lanePrograms2 = keep.map(q => this.S.lanePrograms[q]); }
     const { rep, r } = encodeSong(this.song(sc, S), full); return full ? { rep, r } : rep;
   }
   pcm(score) { return renderSong(this.song(score)); }
