@@ -55,3 +55,11 @@ The test song plays C D E F G A B C, one note per second, so the heard position 
 | 13-elem-introloop | audio element from WAV; on `ended`, jump back to 0:02 | 578 |
 | 14-elem-introloop-sync | 13 + own seekto handler; position re-sent after each seek and loop | 742 |
 | 15-webaudio-introloop-fixed | test 11 with `loopEnd` set | 839 |
+
+## Round 3 results (Logan, 2026-12-19)
+
+- 12 (MediaStream hybrid): like 10. Audio loops to 0:02 correctly and the display snaps right on pause. Still no scrubbing.
+- 13 (element, jump back on `ended`): scrub and skip act at once and the display catches up on pause. About 0.5 s of silence at each loop, and every second loop the bar fills only to 0:02.
+- 14 (13 + own seekto handler): skip buttons disappear; the bar always fills to 0:08 and resets.
+- 15 (Web Audio, loop fixed): like 12.
+- Outcome: SPEC section 3.5. Metadata + sized SVG art with Web Audio; no position state in v1; scrubbing left to the app.

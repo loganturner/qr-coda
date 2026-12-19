@@ -91,8 +91,9 @@ Pages MUST feature-detect these and work without them.
 | API | Use | Support |
 |---|---|---|
 | `navigator.audioSession.type = "playback"` | Play with the iPhone ringer switch on silent | Safari and iOS 16.4+, Firefox 165+, not Chrome |
-| Media Session (`navigator.mediaSession`) | Title, artist and cover art on the lock screen | To check on iOS with Web Audio playback |
-| `<audio>` playing a WAV made in the page | Lock-screen controls where Web Audio gets none | To test |
+| Media Session metadata (`MediaMetadata`) | Title, artist and cover art in Control Center and on the lock screen | Works on iOS with Web Audio playback (section 3.5) |
+| Media Session position state | Elapsed time and length | Shown on iOS but goes stale; not recommended (section 3.5) |
+| An HTML audio element playing a WAV made in the page | Scrubbing and skip buttons on iOS | Works, but cannot loop to a loop point without a gap; not used in v1 (section 3.5) |
 | Canvas, `requestAnimationFrame` | Applets only | Universal |
 
 ### 3.4 Forbidden
@@ -101,6 +102,16 @@ Pages MUST feature-detect these and work without them.
 - Storage: `localStorage`, IndexedDB and cookies. `data:` pages have opaque origins, where these fail or are not kept.
 - Unseeded randomness or the clock affecting decoding or audio. The synth's noise MUST come from a seeded generator defined by the codec, so every player renders the same sound.
 - Applet code MUST NOT be needed for the music. It runs only after the player has started, and readers other than the page MAY skip it.
+
+### 3.5 Lock screen and Control Center on iOS (measured 2026-12-19)
+
+Logan tested probe pages on an iPhone; the pages and results are in `tests/media-session/`.
+
+- Players SHOULD set `navigator.mediaSession.metadata` with the title and artist from section 5 when present. With Web Audio playback this shows the text and art and keeps the system play/pause button. Cost: about 60 B of code plus the strings.
+- Cover art, when a player draws it, SHOULD be an SVG `data:` URL with explicit `width` and `height` (512). Without them iOS draws it small and blurs it. About 50 B of code plus the art's own path data; a canvas PNG works too but costs about 20 B more.
+- With Web Audio only, iOS offers no scrubbing and no skip buttons, and `setPositionState` updates only show when the panel is reopened or the song paused. Players SHOULD NOT spend bytes on position state in v1.
+- An HTML audio element playing a rendered WAV gets native scrubbing and skip buttons (about 130 B more), but it can't loop back to a loop point. Jumping back on `ended` leaves about 0.5 s of silence, and the display is wrong on alternate loops. v1 players keep Web Audio, which loops seamlessly with `loopStart` and `loopEnd`. Scrubbing is left to the app.
+- Web Audio note: `loopStart` has no effect unless `loopEnd` is also set (non-zero). Players that honor the song's loop point MUST set both.
 
 ## 4. Guarantees every codec keeps
 
