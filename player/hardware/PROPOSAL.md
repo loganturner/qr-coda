@@ -92,7 +92,11 @@ Plan, each step small:
 
 ## What the format and toolkit need to guarantee
 
-Sent to the format and toolkit threads on 2026-12-19:
+Sent to the format and toolkit threads on 2026-12-19. The format thread adopted all four in SPEC
+section 9a (commit c12e371): at most 1,048,576 contexts per stream (mixer weights included) and
+1,048,576 binary decisions per payload, binary64 with `log`/`exp` within 1 ulp, a causal synth summed
+channel 0 first, and clamping to -1..1. Every code measured so far fits the caps (Liszt 967k
+contexts). A lower cap for 8 MB chips is open if I measure what it costs in notes.
 
 1. **A cap on decoder state and work**, checked by the encoder: at most N contexts per stream and
    at most M bit decodes, so a device knows how much RAM it needs. This also helps phones, where
