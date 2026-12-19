@@ -8,7 +8,7 @@ import { HEAD } from '../ref/loader.js';
 import { render } from '../ref/render.js';
 
 export const SPEC_DRAFT = '0.7';
-export const CODEC = 'Bagatelle 0.1';
+export const CODEC = 'Bagatelle 0.2';
 export const PREFIX = "data:text/html,%3Cbody/onload='";
 export const HEAD_END = "'id=N%3E";
 export const LIMIT_BITS = 23648;             // QR version 40, level L (section 2a)

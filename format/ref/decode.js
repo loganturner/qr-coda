@@ -1,4 +1,4 @@
-// QR Coda package and Bagatelle 0.1 reference decoder (SPEC.md 2, 4, 5; bagatelle/BAGATELLE.md). Plain ES2020, no eval, no dependencies.
+// QR Coda package and Bagatelle 0.2 reference decoder (SPEC.md 2, 4, 5; bagatelle/BAGATELLE.md). Plain ES2020, no eval, no dependencies.
 // Stops with an error the moment a card breaks a range or a 9a cap; it never hangs on hostile input.
 // Reads the settings and score streams of a payload without running any of the card's code.
 //   decodePayload(digits[, {playerLength}]) -> { header, meta, settings, score, lengthSamples, player? }
@@ -72,10 +72,14 @@ function readSettings(st) {
   const fl = f(5); s.flagBits = fl; s.flags = { w32: !!(fl & 16), interp: !!(fl & 8), vib: !!(fl & 4), glide: !!(fl & 2), arps: !!(fl & 1) };
   const N = s.flags.w32 ? 32 : 16;
   s.waves = []; for (let n = f(4); n--;) { const w = []; for (let i = 0; i < N; i++) w.push(f(4)); s.waves.push(w); }
-  s.voices = []; for (let n = f(5); n--;) { const v = [f(4), f(4)]; if (s.flags.arps) v.push(f(6), f(6)); s.voices.push(v); }
+  // voice: wave, decay, [arpeggio step 1, step 2 if arps], [vibrato depth if vib] (Bagatelle 0.2)
+  s.voices = []; for (let n = f(5); n--;) { const v = [f(4), f(4)]; if (s.flags.arps) v.push(f(6), f(6)); if (s.flags.vib) v.push(f(4)); s.voices.push(v); }
   s.drums = []; for (let n = f(5); n--;) s.drums.push([f(4), f(4), f(4), f(4), f(4)]);
   s.roles = []; for (let q = 0; q < s.C; q++) s.roles.push(f(3));
-  s.programs = null; if (f(1)) { s.programs = []; for (let i = 0; i < s.voices.length; i++) s.programs.push(f(7)); }
+  // instrument hints (0.2): programs mode 0 none, 1 per voice, 2 per channel; then optional GM drum keys
+  s.programMode = f(2); s.programs = null;
+  if (s.programMode === 1 || s.programMode === 2) { s.programs = []; for (let i = s.programMode === 1 ? s.voices.length : s.C; i--;) s.programs.push(f(7)); }
+  s.drumKeys = null; if (f(1)) { s.drumKeys = []; for (let i = 0; i < s.drums.length; i++) s.drumKeys.push(f(7)); }
   s.extension = readExtension(f);
   return { meta, settings: s };
 }
@@ -127,10 +131,12 @@ export function checkSettings(s) {
   if (s.voices.length > 16) v('voices', `${s.voices.length} voices; at most 16`);
   if (s.voices.some(x => x[0] >= s.waves.length)) v('voice-wave', 'a voice names a wave that is not in the settings');
   if (s.voices.some(x => x[1] > 9)) v('voice-decay', 'a voice decay is over 9');
-  if (s.voices.some(x => x.slice(2).some(a => a > 35))) v('voice-arp', 'an arpeggio step is over 35');
+  if (s.flags.arps && s.voices.some(x => x[2] > 35 || x[3] > 35)) v('voice-arp', 'an arpeggio step is over 35');
   if (s.drums.length > 28) v('drums', `${s.drums.length} drums; at most 28`);
   if (s.drums.some(d => d.some(x => x > 9))) v('drum-digit', 'a drum digit is over 9');
   if (s.gain < 1) v('gain', 'gain is 0');
+  if (s.flags.vib && s.voices.some(x => x[x.length - 1] > 9)) v('voice-vibrato', 'a vibrato depth is over 9');
+  if (s.programMode === 3) v('program-mode', 'programs mode 3 is reserved');
   return bad;
 }
 
@@ -160,7 +166,7 @@ export function readHeader(D) {
 
 // Canonical song text and song ID input (BAGATELLE 9).
 export function songText(s, score) {
-  return JSON.stringify([s.C, s.T, s.runs, s.loop, s.gain, s.tune, s.flagBits, s.waves, s.voices, s.drums, s.roles, s.programs, score]);
+  return JSON.stringify([s.C, s.T, s.runs, s.loop, s.gain, s.tune, s.flagBits, s.waves, s.voices, s.drums, s.roles, s.programMode, s.programs, s.drumKeys, score]);
 }
 
 // opts: playerLength (decode the player text too), budget: false to switch off the decision cap.

@@ -1,4 +1,4 @@
-# Reference code (package draft 0.7, Bagatelle 0.1)
+# Reference code (package draft 0.7, Bagatelle 0.2)
 
 Plain ES2020 modules, no dependencies, no `eval`.
 

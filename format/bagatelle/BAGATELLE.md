@@ -1,8 +1,8 @@
-# Bagatelle 0.1 (beta)
+# Bagatelle 0.2 (beta)
 
 Bagatelle is a small music codec for songs that must fit in one QR code: a tracker-style grid of notes, a context-mixing model that compresses it, and a tiny wavetable-and-noise synth that renders it the same way on every player. Its codec ID in the QR Coda package is `01`.
 
-Status: 0.1, 2026-12-19, beta. Anything here may change before 1.0, and cards made under 0.x may need re-encoding. At 1.0 the codec freezes for good.
+Status: 0.2, 2026-12-19, beta. Anything here may change before 1.0, and cards made under 0.x may need re-encoding. At 1.0 the codec freezes for good.
 
 The name means a short, unpretentious piece. Bagatelle owes its ideas to the tracker formats (MOD, XM, IT), to tiny-music work such as ZzFXM and 4klang, and to context-mixing compressors (PAQ). It does not try to replace any of them.
 
@@ -10,7 +10,7 @@ The name means a short, unpretentious piece. Bagatelle owes its ideas to the tra
 
 ## 1. Normative references
 
-`../ref/decode.js` (`readSettings`, `readScore`, `checkSettings`, `checkScore`, `lengthSamples`) and `../ref/render.js` are normative for Bagatelle 0.1 at the commit that tags this version. The prose below explains them; where they differ, the code wins and the prose is a bug.
+`../ref/decode.js` (`readSettings`, `readScore`, `checkSettings`, `checkScore`, `lengthSamples`) and `../ref/render.js` are normative for Bagatelle 0.2 at the commit that tags this version. The prose below explains them; where they differ, the code wins and the prose is a bug.
 
 ## 2. Settings
 
@@ -26,10 +26,11 @@ The settings follow the package metadata block in the settings stream and use th
 | tune | 12 | -2,048 to 2,047 (two's complement) | Base pitch offset in cents |
 | flags | 5 | | 32-point waves (else 16), interpolation, vibrato, glide, arpeggios |
 | waves | 4, then 4 per point | at most 10 waves; points 0 to 9 | Wavetables |
-| voices | 5, then 4 + 4 (+ 6 + 6 with arpeggios) | at most 16; wave < wave count; decay 0 to 9; steps 0 to 35 | Tonal voices |
+| voices | 5, then 4 + 4 (+ 6 + 6 with arpeggios) (+ 4 with vibrato) | at most 16; wave < wave count; decay 0 to 9; steps 0 to 35; vibrato 0 to 9 | Tonal voices: wave, decay, arpeggio steps, vibrato depth |
 | drums | 5, then 5 x 4 | at most 28; digits 0 to 9 | Noise gain, filter, decay, tone gain, tone pitch |
 | roles | 3 per channel | writers 0 to 4; readers treat 5 to 7 as 0 | 0 other, 1 drum, 2 bass, 3 lead, 4 pad |
-| programs | 1 (+ 7 per voice) | | General MIDI program per voice, a hint |
+| programs | 2, then 7 per voice or per channel | mode 0 to 2 | Mode 0 none, 1 one General MIDI program per voice, 2 one per channel (drum channels' values are ignored). A hint for players with sampled instruments |
+| drum keys | 1 (+ 7 per drum) | | General MIDI percussion key per drum (for example 36 bass drum, 38 snare, 42 closed hi-hat), a hint |
 | extension | 1, then records | | As in the package metadata block. Records are hints for richer players and MUST NOT change the render |
 
 **Tempo.** Row `t`'s samples per tick come from its run: the run's starting value, plus the change added once per row by repeated binary64 addition. Every row's samples per tick MUST be in [1, 4,096).
@@ -58,7 +59,7 @@ The synth is `render.js`. In outline:
 - The output is one binary32 buffer of the song's length. Channels render in order, and each adds its samples into the buffer, rounding each sum to binary32.
 - Each channel keeps its own state, reset at the channel's start: position, current note, phase, volume, decay, glide offset, the row of the last note change, and the noise generator.
 - On a non-empty cell, volume becomes `gain / 1024 x 2^(-level/2)`. A pitch selects its voice's wave, decay `exp(-0.3 x 2^decay / 44100)` per sample, and arpeggio steps. A drum selects its noise gain, one-pole noise filter, decay `exp(-(6 x decay + 2) / 44100)` and a sine tone that falls with the square root of time.
-- Each row has its ticks. At each tick the pitch is recomputed from the note, glide (a slide of up to 2 semitones from the previous note, one semitone a tick, when notes are under 3 rows apart), arpeggio (cycling 0, step 1, step 2 by tick) and vibrato (0.22 semitones at about 7.6 Hz after the note's first two rows). The tick's sample count is the whole part of the running sample position minus the samples already written.
+- Each row has its ticks. At each tick the pitch is recomputed from the note, glide (a slide of up to 2 semitones from the previous note, one semitone a tick, when notes are under 3 rows apart), arpeggio (cycling 0, step 1, step 2 by tick) and vibrato (the voice's depth digit x 0.055 semitones, at about 7.6 Hz, after the note's first two rows; digit 4 is the 0.1 song-wide depth of 0.22). The tick's sample count is the whole part of the running sample position minus the samples already written.
 - A channel is silent while its note is 0 or 1, or its volume is under 10^-4; it still advances.
 - Noise is xorshift32 (shifts 13, 17, 5), seeded with 2,463,534,242 at each channel's start, mapped to `x / 2^31 - 1`, one draw per drum sample.
 
@@ -83,10 +84,14 @@ The package's bit coder rules apply (binary64, no FMA, `log` and `exp` within 1 
 - Keep the 1e-7 coding margin.
 - Write the tailored player with exact literals (for example `217108/256` rather than a rounded decimal), so it renders exactly what the settings say.
 
-## 8. Changes from codec "01" in SPEC draft 0.6
+## 8. Changes
 
-Ranges are now MUSTs, decoders stop at the limits, the length cap and tempo range are new, the settings end with an extension flag, the metadata block moved to the package (with Unicode), and the synth is defined by `render.js`.
+**0.2** (Logan, 2026-12-19): vibrato depth per voice instead of one song-wide depth, so bass and pads can stay steady; programs per voice or per channel; General MIDI drum keys. Costs a few bytes of settings and nothing in the score.
+
+**0.1**, from codec "01" in SPEC draft 0.6:
+
+ranges are now MUSTs, decoders stop at the limits, the length cap and tempo range are new, the settings end with an extension flag, the metadata block moved to the package (with Unicode), and the synth is defined by `render.js`.
 
 ## 9. Song ID
 
-The canonical song text is `JSON.stringify([C, T, runs, loop, gain, tune, flags, waves, voices, drums, roles, programs, score])`, with every value as decoded (integers, `flags` as its 5-bit integer, `programs` as `null` when absent, `score` as `C` arrays of `T` integers). The package's song ID is its SHA-256.
+The canonical song text is `JSON.stringify([C, T, runs, loop, gain, tune, flags, waves, voices, drums, roles, programMode, programs, drumKeys, score])`, with every value as decoded (integers, `flags` as its 5-bit integer, `programs` and `drumKeys` as `null` when absent, `score` as `C` arrays of `T` integers). The package's song ID is its SHA-256.

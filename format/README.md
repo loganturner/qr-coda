@@ -1,6 +1,6 @@
 # QR Coda format
 
-Status: package draft 0.7 and Bagatelle 0.1 (beta), 2026-12-19. Split into three documents at Logan's request, with the fixes from the 2026-12-19 spec audit (`/mnt/project-files/format-audit/`).
+Status: package draft 0.7 and Bagatelle 0.2 (beta), 2026-12-19. Split into three documents at Logan's request, with the fixes from the 2026-12-19 spec audit (`/mnt/project-files/format-audit/`).
 
 | File | What |
 |---|---|

@@ -1,4 +1,4 @@
-// Codec 01 reference renderer: settings + score -> mono PCM at 44,100 Hz (CODEC01.md, "Synth").
+// Bagatelle 0.2 reference renderer: settings + score -> mono PCM at 44,100 Hz (CODEC01.md, "Synth").
 // Plain ES2020, no dependencies. Readable on purpose: this file and CODEC01.md define the sound together.
 // The buffer is a Float32Array and every write rounds to binary32, as AudioBuffer channel data does.
 
@@ -32,7 +32,7 @@ export function render(s, score) {
   const b = new Float32Array(len);
   for (const cells of score) {                  // channels in order; each adds into the shared buffer
     let E = 0, o = 0, f = 0, x32 = SEED | 0;    // xorshift state as a signed 32-bit integer
-    let i = 0, note = 0, P = 0, V = 0, K = 0, F = 0, wave = null, arp = [0, 0, 0];
+    let i = 0, note = 0, P = 0, V = 0, K = 0, F = 0, wave = null, arp = [0, 0, 0], vib = 0;
     let I = 0, L = 0, G = 0, H = 0, J = 0, T = 0;
     for (let t = 0; t < cells.length; t++) {
       const c = cells[t], [h, d] = R[t], n = c & 127;
@@ -50,6 +50,7 @@ export function render(s, score) {
           } else {
             const v = s.voices[c >> 10];          // wave, decay, arpeggio steps
             K = 0.3 * 2 ** v[1]; if (s.flags.arps) arp = [0, v[2], v[3]]; wave = W[v[0]];
+            if (s.flags.vib) vib = v[v.length - 1] * 0.055;   // depth in semitones (digit 4 = 0.22)
           }
         }
         K = Math.exp(-K / 44100);                 // per-sample decay factor
@@ -59,7 +60,7 @@ export function render(s, score) {
           let p = note;
           if (s.flags.glide) p += f;
           if (s.flags.arps) p += arp[(h - k - 1) % 3];
-          if (s.flags.vib) p += t - o > 1 ? 0.22 * Math.sin(i / 919) : 0;
+          if (s.flags.vib) p += t - o > 1 ? vib * Math.sin(i / 919) : 0;
           F = 2 ** ((p - 50) / 12) * f0;          // phase step per sample
         }
         let m = (E += d) - i | 0;                 // samples in this tick
