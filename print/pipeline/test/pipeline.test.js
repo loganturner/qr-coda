@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
-import * as midi from '../lib/midi.js';
+import * as midi from '../../../toolkit/pipeline/lib/midi.js';
 import { splitCode, qrMatrix } from '../lib/qr.js';
 import { diffuse } from '../lib/dither.js';
-import { ascii } from '../stages/encode.js';
+import { ascii } from '../../../toolkit/pipeline/encode.js';
 
 const deck = new URL('../../decks/classical-sampler/', import.meta.url);
 

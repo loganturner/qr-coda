@@ -11,16 +11,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadDeck, saveDeck, runCached, PIPELINE, get } from './lib/deck.js';
-import score from './stages/score.js';
-import encode from './stages/encode.js';
-import validate from './stages/validate.js';
+import score from '../../toolkit/pipeline/score.js';
+import encode from '../../toolkit/pipeline/encode.js';
+import validate from '../../toolkit/pipeline/validate.js';
 import portrait from './stages/portrait.js';
 import art from './stages/art.js';
 import { card, sheet } from './stages/cards.js';
 import verify from './stages/verify.js';
 import credits from './stages/credits.js';
 import { review, findPortrait } from './stages/review.js';
-import * as mutopia from './lib/mutopia.js';
+import * as mutopia from '../../toolkit/pipeline/lib/mutopia.js';
 import * as commons from './lib/commons.js';
 
 // Order matters: each stage reads what the earlier ones wrote. To add or replace a step, write a module
