@@ -37,7 +37,7 @@ Follows `print/PROPOSAL.md` ("Card size target", "Logan's direction") and `forma
 - Nameplate: composer, piece, and catalogue/year in a period typeface on the left; the composer's
   portrait on the right, turned to face left (Bach, Mozart, Beethoven and Debussy are mirrored; Chopin
   and Joplin face front in every public domain image found). Portraits are 1-bit: background removed
-  (rembg masks, committed as `portraits/*.mask.png`), CLAHE local contrast, highlights capped so faces
+  (U²-Net masks, made with rembg before the pipeline's JS mask step, committed as `portraits/*.mask.png`), CLAHE local contrast, highlights capped so faces
   keep an edge, then Atkinson error diffusion at 3 dots (200 dpi) per pixel. The pixel grid is finer
   than the code's modules on purpose: the module-sized-pixel suggestion was for chiptune art, and at
   0.3 mm a face is only about 60 pixels wide.

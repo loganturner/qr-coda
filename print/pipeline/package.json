@@ -16,6 +16,7 @@
     "@resvg/resvg-js": "^2.6.2",
     "fontkit": "^3.1.1",
     "mupdf": "^1.28.6",
+    "onnxruntime-web": "^1.31.1",
     "pdf-lib": "^1.17.1",
     "qrcode": "^1.5.4",
     "sharp": "^0.35.6",

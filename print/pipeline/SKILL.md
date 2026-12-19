@@ -48,7 +48,7 @@ points relative to the midpoint of the eyes, or which cheek shows more: if the b
 on the viewer's left, the sitter faces right, so mirror. Frontal faces stay as they are. Mirroring is fine
 for art; the credits note it.
 
-**Mask (`portrait.mask`).** `"auto"` removes the background (rembg). Use `"none"` (oval vignette) when the
+**Mask (`portrait.mask`).** `"auto"` removes the background (U²-Net, in-process; same models as rembg). Use `"none"` (oval vignette) when the
 background is a dark painted field the sitter's clothes merge into; look at `masks.png` (background shows
 light gray) and switch if the mask cut off hair, a face edge or kept the background. `maskModel: "u2net"` or
 `"isnet-general-use"` sometimes does better on old prints.
