@@ -1,0 +1,22 @@
+{
+ "portrait": {
+  "title": "File:Claude Debussy ca 1908, foto av Félix Nadar.jpg",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/f/f9/Claude_Debussy_ca_1908%2C_foto_av_F%C3%A9lix_Nadar.jpg",
+  "width": 1200,
+  "height": 1616,
+  "license": "Public domain",
+  "artist": "Nadar",
+  "date": "circa 1908",
+  "thumb": null
+ },
+ "score": {
+  "source": "mutopia",
+  "path": "DebussyC/L75/debussy_Ste_Bergamesq_Clair/debussy_Ste_Bergamesq_Clair.ly",
+  "commit": "f0ea2484",
+  "title": "Suite Bergamasque: Clair de Lune",
+  "license": "CC0-1.0",
+  "maintainer": "Keith OHara",
+  "edition": "E. Fromont (1905)",
+  "id": "Mutopia-2010/12/21-1778"
+ }
+}

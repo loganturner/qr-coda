@@ -1,0 +1,22 @@
+{
+ "portrait": {
+  "title": "File:Joseph Karl Stieler's Beethoven mit dem Manuskript der Missa solemnis.jpg",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/6/6e/Joseph_Karl_Stieler%27s_Beethoven_mit_dem_Manuskript_der_Missa_solemnis.jpg",
+  "width": 4330,
+  "height": 5389,
+  "license": "Public domain",
+  "artist": "Joseph Karl Stieler",
+  "date": "1820",
+  "thumb": null
+ },
+ "score": {
+  "source": "mutopia",
+  "path": "BeethovenLv/WoO59/fur_Elise_WoO59/fur_Elise_WoO59.ly",
+  "commit": "f0ea2484",
+  "title": "Für Elise",
+  "license": "CC0-1.0",
+  "maintainer": "Stelios Samelis",
+  "edition": "Breitkopf & Härtel, 1888",
+  "id": "Mutopia-2015/08/18-931"
+ }
+}

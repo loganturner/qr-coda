@@ -1,0 +1,22 @@
+{
+ "portrait": {
+  "title": "File:Johann Sebastian Bach.jpg",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Johann_Sebastian_Bach.jpg",
+  "width": 1376,
+  "height": 1786,
+  "license": "Public domain",
+  "artist": "Elias Gottlob Haussmann",
+  "date": "1748",
+  "thumb": null
+ },
+ "score": {
+  "source": "mutopia",
+  "path": "BachJS/BWV846/wtk1-prelude1/wtk1-prelude1.ly",
+  "commit": "f0ea2484",
+  "title": "Das Wohltemperierte Clavier I, Praeludium I",
+  "license": "CC0-1.0",
+  "maintainer": "Tobias Erbsland",
+  "edition": "Unknown",
+  "id": "Mutopia-2011/09/12-5"
+ }
+}

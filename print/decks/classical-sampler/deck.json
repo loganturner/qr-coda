@@ -1,0 +1,345 @@
+{
+  "name": "Classical sampler",
+  "format": "v0.6",
+  "layout": "card-2x3.375",
+  "sheet": "letter-4x3",
+  "pdf": "classical-sampler.pdf",
+  "mutopiaCommit": "f0ea248",
+  "cards": [
+    {
+      "id": "purcell",
+      "composer": "Henry Purcell",
+      "title": "What Power Art Thou",
+      "note": "King Arthur, 1691",
+      "score": {
+        "source": "mutopia",
+        "path": "PurcellH/Z628/WhatPowerArtThou/WhatPowerArtThou.ly",
+        "unfold": false
+      },
+      "encode": {
+        "grid": "auto"
+      },
+      "portrait": {
+        "commons": "File:Henry Purcell by John Closterman.jpg",
+        "mask": "none",
+        "crop": [
+          0.12,
+          0.05,
+          0.85
+        ],
+        "mirror": false,
+        "gamma": 0.75
+      },
+      "type": {
+        "file": "imfellenglish/IMFeENrm28P.ttf"
+      }
+    },
+    {
+      "id": "bach",
+      "composer": "Johann Sebastian Bach",
+      "title": "Präludium in C",
+      "note": "BWV 846, 1722",
+      "score": {
+        "source": "mutopia",
+        "path": "BachJS/BWV846/wtk1-prelude1/wtk1-prelude1.ly",
+        "unfold": false
+      },
+      "encode": {
+        "grid": "auto"
+      },
+      "portrait": {
+        "commons": "File:Johann Sebastian Bach.jpg",
+        "mask": "auto",
+        "crop": [
+          0.15,
+          0.0,
+          0.85
+        ],
+        "mirror": true
+      },
+      "type": {
+        "file": "unifrakturmaguntia/UnifrakturMaguntia-Book.ttf"
+      }
+    },
+    {
+      "id": "handel",
+      "composer": "George Frideric Handel",
+      "title": "La Réjouissance",
+      "note": "Royal Fireworks, 1749",
+      "score": {
+        "source": "mutopia",
+        "path": "HandelGF/BWV351/LaRej/LaRej.ly",
+        "unfold": false
+      },
+      "encode": {
+        "grid": "auto"
+      },
+      "portrait": {
+        "commons": "File:George Frideric Handel by Balthasar Denner.jpg",
+        "mask": "auto",
+        "crop": [
+          0.2,
+          0.0,
+          0.8
+        ],
+        "mirror": false
+      },
+      "type": {
+        "file": "librecaslontext/LibreCaslonText[wght].ttf",
+        "wght": 500
+      }
+    },
+    {
+      "id": "mozart",
+      "composer": "Wolfgang Amadeus Mozart",
+      "title": "Rondo alla Turca",
+      "note": "K. 331, 1783",
+      "score": {
+        "source": "mutopia",
+        "path": "MozartWA/KV331/KV331_3_RondoAllaTurca/KV331_3_RondoAllaTurca-lys/KV331_3_RondoAllaTurca.ly",
+        "unfold": true,
+        "bpm": 126
+      },
+      "encode": {
+        "grid": "auto"
+      },
+      "portrait": {
+        "commons": "File:Wolfgang-amadeus-mozart 1.jpg",
+        "mask": "auto",
+        "crop": [
+          0.15,
+          0.02,
+          0.85
+        ],
+        "mirror": true
+      },
+      "type": {
+        "file": "librebaskerville/LibreBaskerville[wght].ttf",
+        "wght": 400
+      }
+    },
+    {
+      "id": "beethoven",
+      "composer": "Ludwig van Beethoven",
+      "title": "Für Elise",
+      "note": "WoO 59, 1810",
+      "score": {
+        "source": "mutopia",
+        "path": "BeethovenLv/WoO59/fur_Elise_WoO59/fur_Elise_WoO59.ly",
+        "unfold": true
+      },
+      "encode": {
+        "grid": "auto"
+      },
+      "portrait": {
+        "commons": "File:Joseph Karl Stieler's Beethoven mit dem Manuskript der Missa solemnis.jpg",
+        "mask": "auto",
+        "crop": [
+          0.3,
+          0.0,
+          0.85
+        ],
+        "mirror": true
+      },
+      "type": {
+        "file": "bodonimoda/BodoniModa[opsz,wght].ttf",
+        "wght": 500,
+        "opsz": 11
+      }
+    },
+    {
+      "id": "chopin",
+      "composer": "Frédéric Chopin",
+      "title": "Prélude in E minor",
+      "note": "Op. 28 No. 4, 1839",
+      "score": {
+        "source": "mutopia",
+        "path": "ChopinFF/O28/Chop-28-4/Chop-28-4.ly",
+        "unfold": false
+      },
+      "encode": {
+        "grid": "auto"
+      },
+      "portrait": {
+        "commons": "File:Frederic Chopin photo.jpeg",
+        "mask": "auto",
+        "crop": [
+          0.12,
+          0.0,
+          0.88
+        ],
+        "mirror": false
+      },
+      "type": {
+        "file": "gfsdidot/GFSDidot-Regular.ttf"
+      }
+    },
+    {
+      "id": "grieg",
+      "composer": "Edvard Grieg",
+      "title": "Åse’s Death",
+      "note": "Peer Gynt, 1875",
+      "score": {
+        "source": "mutopia",
+        "path": "GriegE/O46/02-lamortdase-strings/02-lamortdase-strings-lys/aasesdeath.ly",
+        "unfold": false
+      },
+      "encode": {
+        "grid": "auto"
+      },
+      "portrait": {
+        "commons": "File:Edvard Grieg (1888) by Elliot and Fry - 02.jpg",
+        "mask": "auto",
+        "crop": [
+          0.05,
+          0.0,
+          0.95
+        ],
+        "mirror": false
+      },
+      "type": {
+        "file": "playfairdisplay/PlayfairDisplay[wght].ttf",
+        "wght": 500
+      }
+    },
+    {
+      "id": "tchaikovsky",
+      "composer": "Pyotr Ilyich Tchaikovsky",
+      "title": "Neapolitan Dance",
+      "note": "Swan Lake, 1876",
+      "score": {
+        "source": "mutopia",
+        "path": "TchaikovskyPI/dansenapolitaine/dansenapolitaine.ly",
+        "unfold": false
+      },
+      "encode": {
+        "grid": "auto"
+      },
+      "portrait": {
+        "commons": "File:Tchaikovsky by Reutlinger (cropped).jpg",
+        "mask": "auto",
+        "crop": [
+          0.15,
+          0.1,
+          0.95
+        ],
+        "mirror": false
+      },
+      "type": {
+        "file": "oldstandardtt/OldStandard-Regular.ttf"
+      }
+    },
+    {
+      "id": "satie",
+      "composer": "Erik Satie",
+      "title": "Gymnopédie No. 1",
+      "note": "1888",
+      "score": {
+        "source": "mutopia",
+        "path": "SatieE/gymnopedie_1/gymnopedie_1.ly",
+        "unfold": true,
+        "bpm": 66
+      },
+      "encode": {
+        "grid": "auto"
+      },
+      "portrait": {
+        "commons": "File:Ericsatie.jpg",
+        "mask": "auto",
+        "crop": [
+          0.1,
+          0.1,
+          0.85
+        ],
+        "mirror": false
+      },
+      "type": {
+        "file": "federo/Federo-Regular.ttf"
+      }
+    },
+    {
+      "id": "sousa",
+      "composer": "John Philip Sousa",
+      "title": "The Stars and Stripes Forever",
+      "note": "March, 1896",
+      "score": {
+        "source": "mutopia",
+        "path": "SousaJP/TheStarsAndStripesForever/TheStarsAndStripesForever.ly",
+        "unfold": false
+      },
+      "encode": {
+        "grid": "auto"
+      },
+      "portrait": {
+        "commons": "File:John Philip Sousa.jpg",
+        "mask": "auto",
+        "crop": [
+          0.1,
+          0.0,
+          0.9
+        ],
+        "mirror": false
+      },
+      "type": {
+        "file": "rye/Rye-Regular.ttf"
+      }
+    },
+    {
+      "id": "joplin",
+      "composer": "Scott Joplin",
+      "title": "The Entertainer",
+      "note": "A Rag Time Two Step, 1902",
+      "score": {
+        "source": "mutopia",
+        "path": "JoplinS/entertainer/entertainer.ly",
+        "unfold": false
+      },
+      "encode": {
+        "grid": "auto"
+      },
+      "portrait": {
+        "commons": "File:Scott Joplin.jpg",
+        "mask": "auto",
+        "crop": [
+          0.1,
+          0.02,
+          0.9
+        ],
+        "mirror": false,
+        "maskModel": "u2net"
+      },
+      "type": {
+        "file": "elsie/Elsie-Regular.ttf"
+      }
+    },
+    {
+      "id": "debussy",
+      "composer": "Claude Debussy",
+      "title": "Clair de lune",
+      "note": "Suite bergamasque, 1905",
+      "score": {
+        "source": "mutopia",
+        "path": "DebussyC/L75/debussy_Ste_Bergamesq_Clair/debussy_Ste_Bergamesq_Clair.ly",
+        "unfold": false,
+        "bpm": 66
+      },
+      "encode": {
+        "grid": "auto"
+      },
+      "portrait": {
+        "commons": "File:Claude Debussy ca 1908, foto av Félix Nadar.jpg",
+        "mask": "auto",
+        "crop": [
+          0.15,
+          0.02,
+          0.92
+        ],
+        "mirror": true
+      },
+      "type": {
+        "file": "cormorantgaramond/CormorantGaramond[wght].ttf",
+        "wght": 600
+      }
+    }
+  ]
+}

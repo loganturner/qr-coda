@@ -1,0 +1,22 @@
+{
+ "portrait": {
+  "title": "File:Frederic Chopin photo.jpeg",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/e/e8/Frederic_Chopin_photo.jpeg",
+  "width": 1180,
+  "height": 1664,
+  "license": "Public domain",
+  "artist": "Louis-Auguste Bisson",
+  "date": "1849",
+  "thumb": null
+ },
+ "score": {
+  "source": "mutopia",
+  "path": "ChopinFF/O28/Chop-28-4/Chop-28-4.ly",
+  "commit": "f0ea2484",
+  "title": "Prelude: Op. 28, No. 4 ('Suffocation')",
+  "license": "CC0-1.0",
+  "maintainer": "Magnus Lewis-Smith",
+  "edition": "Peters, 1879",
+  "id": "Mutopia-2016/10/28-468"
+ }
+}

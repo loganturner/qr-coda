@@ -1,0 +1,15 @@
+{
+  "imfellenglish": {"name": "IM Fell English", "designer": "Igino Marini", "why": "revival of the Fell types cut in the Netherlands for Oxford, 1670s-80s; English Baroque"},
+  "unifrakturmaguntia": {"name": "UnifrakturMaguntia", "designer": "j. 'mach' wust", "why": "Fraktur, the standard German text face through the 18th and 19th centuries"},
+  "librecaslontext": {"name": "Libre Caslon Text", "designer": "Pablo Impallari", "why": "Caslon, London, 1720s onward"},
+  "librebaskerville": {"name": "Libre Baskerville", "designer": "Impallari Type", "why": "Baskerville, 1757; transitional, late 18th century"},
+  "bodonimoda": {"name": "Bodoni Moda", "designer": "Owen Earl", "why": "Bodoni, 1798; Didone, turn of the 19th century"},
+  "gfsdidot": {"name": "GFS Didot", "designer": "Greek Font Society", "why": "Didot, Paris, early 19th century"},
+  "playfairdisplay": {"name": "Playfair Display", "designer": "Claus Eggers Sørensen", "why": "high-contrast transitional/Didone display, 18th-19th century"},
+  "oldstandardtt": {"name": "Old Standard TT", "designer": "Alexey Kryukov", "why": "the 'Modern' faces of late 19th-century books, Latin and Cyrillic"},
+  "federo": {"name": "Federo", "designer": "Cyreal", "why": "Jugendstil lettering, around 1900"},
+  "rye": {"name": "Rye", "designer": "Nicole Fally", "why": "19th-century American wood type"},
+  "elsie": {"name": "Elsie", "designer": "Alejandro Inler", "why": "turn-of-the-century display lettering"},
+  "cormorantgaramond": {"name": "Cormorant Garamond", "designer": "Christian Thalmann", "why": "French Garamond, revived around 1900"},
+  "sourcesans3": {"name": "Source Sans 3", "designer": "Paul D. Hunt (Adobe)", "why": "scan instructions and sheet header"}
+}
