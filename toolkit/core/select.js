@@ -38,6 +38,7 @@ export function prune(S, score) {
   const UV = [...uv].sort((a, b) => a - b), UD = [...ud].sort((a, b) => a - b), uw = [...new Set(UV.map(v => S.voices[v][0]))].sort((a, b) => a - b);
   const S2 = { ...S, waves: uw.map(w => S.waves[w]), voices: UV.map(v => [uw.indexOf(S.voices[v][0]), ...S.voices[v].slice(1)]), drums: UD.map(d => S.drums[d - 100]) };
   S2.arps = S2.voices.some(v => v[2] && (v[2][0] || v[2][1]));
+  if (S.drumKeys) S2.drumKeys = UD.map(d => S.drumKeys[d - 100]);
   const vi = new Map(UV.map((v, k) => [v, k])), di = new Map(UD.map((d, k) => [d, k])), keep = [], out = [];
   score.forEach((r, q) => {
     const o = Int32Array.from(r, y => y <= 1 ? y : (y & 127) < 100 ? (y & 1023) + 1024 * vi.get(y >> 10) : (y & ~127) + 100 + di.get(y & 127));
