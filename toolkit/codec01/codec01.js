@@ -38,7 +38,7 @@ function makePlayer(J) {
     (ton ? `W=${JSON.stringify(J.waves.map(w => w.join('')).join())}.split(",").map(w=>[...w].map(x=>x/4.5-1));` : '') +
     `Z=new AudioBuffer({length:${len},sampleRate:44100});b=Z.getChannelData(0);S.map(e=>{E=o=${F.glide ? 'f=' : ''}0;${dr ? 'Xs=1;' : ''}${one ? `h=${runs[0][1]};d=${num(runs[0][2])};` : ''}let i=0,s=0,P=0,V=0,w,${F.arps ? 'a=[0],' : ''}${F.vib ? 'Y=0,' : ''}${dr ? 'I,L,T,G,H,J,' : ''}x,K,F,n,r;e.map((c,t)=>{${one ? '' : '[h,d]=R[t];'}if(n=c&127){${F.glide ? 'f=n<100&s>1&s<100&t-o<3&(n-s)**2<9?s-n:0;' : ''}s==n||(o=t);s=n;V=${sig(gain, 3)}*2**(-(c>>7&7)/2);${ton && dr ? `if(s>99){${setD}}else{${setV}}` : `if(s>1){${dr ? setD : setV}}`}K=Math.exp(-K/44100)}for(k=h;k--;${F.glide ? 'f-=Math.sign(f)' : ''}){${ton ? `F=2**((${pit})/12)*${sig(f0, 7)};` : ''}n=(E+=d)-i|0;if(s<2|V<1e-4)i+=n;else for(;n--;V*=K)b[i++]+=V*${ton && dr ? `(s>99?${drum}:${wave})` : ton ? wave : `(${drum})`}}})})`;
   const m = J.meta || {}, ua = t => t.replace(/[^\x20-\x7e]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')), q = x => ua((x || '').normalize('NFC').replace(/[<&"\\]/g, ''));
-  const ms = m.title || m.artist ? `try{navigator.mediaSession.metadata=new MediaMetadata(${ua(JSON.stringify(Object.assign({}, m.title ? {title: m.title.normalize('NFC')} : {}, m.artist ? {artist: m.artist.normalize('NFC')} : {})))})}catch(e){}` : '';
+  const ms = m.title || m.artist ? `try{navigator.mediaSession.metadata=new MediaMetadata(${ua(JSON.stringify(Object.assign({}, m.title ? {title: m.title.normalize('NFC')} : {}, m.artist ? {artist: m.artist.normalize('NFC')} : {})))})}catch{}` : '';
   // output (SPEC 3.5): an audio element playing a WAV of the buffer gives scrubbing and skip buttons on iOS but can only
   // loop the whole song, so it is used when the song ends or loops from the start; Web Audio keeps a mid-song loop point
   const elem = J.output == 'element' || (J.output != 'webaudio' && !(J.loop[0] && Ls));
@@ -65,9 +65,9 @@ function makePlayer(J) {
 // instead of 8 plus percent escapes. INNER then decodes the player text from the digits after it.
 const INNER0 = n => (`M={};s="";v=z=0;r=1;B=(c,j,u)=>{d=0;c=c.map((a,i)=>(a=M[[i,j,a]]??={p:.5,n:0},i=M[[i,u,a.n]]??={p:${P.w0}},d+=(x=Math.log(a.p/(1-a.p)))*i.p,[a,i,x]));` +
  `for(;r<1e5;r*=10)v=v*10+ +D[p++];h=1/(1+Math.exp(-d));k=~~((r-2)*h)+1;b=v<k;b?r=k:(v-=k,r-=k);for([a,i,x]of c)i.p+=(b-h)*x*${P.lr},a.p+=(b*${+(1 - 2 * P.eps).toFixed(4)}+${P.eps}-a.p)/(a.n+${P.ad}),a.n+=a.n<${P.lim};return b};` +
- `for(;z++<${n};s+=String.fromCharCode(j-128))for(j=1;j<128;)j+=j+B([1,2,3,0].map(i=>i&&s.slice(-i)),j);eval(s)`).replace(/0\./g, '.');
+ `for(;z++<${n};s+=$(j-128))for(j=1;j<128;)j+=j+B([1,2,3,0].map(i=>i&&s.slice(-i)),j);eval(s)`).replace(/0\./g, '.');
 const INNER = n => { const t = INNER0(n); let k = 0; while (k != 2 * (`p+=${k};` + t).length) k = 2 * (`p+=${k};` + t).length; return `p+=${k};` + t };
-const STUB = n => `D=N.innerText;p=+D.slice(9,14);eval(D.substr(p,${INNER(n).length * 2}).replace(/../g,x=>String.fromCharCode(+x+32)))`;
+const STUB = n => `$=String.fromCharCode;D=N.innerText;p=+D.slice(9,14);eval(D.substr(p,${INNER(n).length * 2}).replace(/../g,x=>$(+x+32)))`;
 const innerDigits = n => [...INNER(n)].map(c => { const v = c.charCodeAt(0) - 32; if (v < 0 || v > 99) throw Error('loader character out of range'); return String(v).padStart(2, '0') }).join('');
 const LOADER = n => STUB(n);     // the head's script
 const esc = t => t.replace(/[^A-Za-z0-9\-._~:\/?@!$&()*+,;=']/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
