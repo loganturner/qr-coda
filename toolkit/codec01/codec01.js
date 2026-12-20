@@ -46,14 +46,14 @@ function makePlayer(J) {
   // default page (SPEC 3.6): heading, then the native audio controls (element) or one play/pause button (Web Audio)
   const sub = [m.artist && q(m.artist), m.deck != null && m.card != null ? `deck ${m.deck} card ${m.card}` : m.card != null ? `card ${m.card}` : ''].filter(x => x).join('<br>');
   const hd = `${m.title ? `<h3>${q(m.title)}</h3>` : ''}${sub}`;
-  const top = `(navigator.audioSession||{}).type="playback";${ms}N.innerHTML="${hd}`;
+  const top = `${elem ? '' : '(navigator.audioSession||{}).type="playback";'}${ms}N.innerHTML="${hd}`;
   const page = elem
     ? `a=new DataView(new ArrayBuffer(44+(n=${len})*2));[1179011410,36+n*2,1163280727,544501094,16,65537,44100,88200,1048578,1635017060,n*2].map((v,i)=>a.setUint32(i*4,v,1));for(i=0;i<n;)a.setInt16(44+i*2,Math.max(-1,Math.min(1,b[i++]))*32767,1);` +
       `A=new Audio(URL.createObjectURL(new Blob([a])));A.controls=1;${J.loop[0] ? 'A.loop=1;' : ''}` + top + `<p>";N.append(A)`
     : `x=0;g=_=>{x=new AudioContext;q=x.createBufferSource();q.buffer=Z;${J.loop[0] ? `q.loop=1;${Ls ? `q.loopStart=${num(Ls / 44100)};q.loopEnd=Z.duration;` : ''}` : ''}q.connect(x.destination);q.start()};` + top +
       `<p><button onclick=x?x.state==\\"running\\"?x.suspend():x.resume():g()>Play/Pause</button>"`;
   const head = 'M={};v=0;r=1;p=+D.slice(4,9);' + dec + ';';
-  const text = 'document.head.innerHTML="<meta name=viewport content=width=device-width>";N.innerHTML="rendering";setTimeout(_=>{' + head + ren + ';' + page + '},50)';     // phone-width layout (body zoom clipped iOS's native audio controls); let the status text paint first
+  const text = 'document.head.innerHTML="<meta name=viewport content=width=device-width>";N.innerHTML="\\u231b";setTimeout(_=>{' + head + ren + ';' + page + '},50)';     // phone-width layout (body zoom clipped iOS's native audio controls); let the status text paint first
   if ([...text].some(c => c.charCodeAt(0) > 127 || c.charCodeAt(0) < 32)) throw Error('player text must be printable ASCII');
   return {text, head, ren, output: elem ? 'element' : 'webaudio'};
 }
