@@ -12,7 +12,7 @@ export const CODEC = 'Bagatelle 0.2';
 export const PREFIX = "data:text/html,%3Cbody/onload='";
 export const HEAD_END = "'id=N%3E";
 export const LIMIT_BITS = 23648;             // QR version 40, level L (section 2a)
-export const CEILING = { head: 650, player: 1250 };   // bytes (section 2a)
+export const CEILING = { page: 1900 };   // head + player stream bytes (section 2a)
 export const KNOWN = { versions: [1], codecs: [1] };
 const URI_OK = /^[A-Za-z0-9\-._~:\/?@!$&()*+,;=']$/;
 
@@ -64,7 +64,6 @@ export async function validateCode(chunk, opts = {}) {
   info.headBytes = head.length; info.digits = digits.length;
   info.bits = qrBits(head.length, digits.length); info.spareBits = LIMIT_BITS - info.bits;
   if (info.bits > LIMIT_BITS) finding(errors, '2a', 'too-big', `needs ${info.bits} bits; one v40-L code holds ${LIMIT_BITS}`);
-  if (head.length > CEILING.head) finding(errors, '2a', 'head-ceiling', `head is ${head.length} bytes; the ceiling is ${CEILING.head}`);
   if (digits.length < HEADER_DIGITS) { finding(errors, '2', 'no-header', `payload has ${digits.length} digits; the header alone needs ${HEADER_DIGITS}`); return { errors, warnings, info }; }
   const V = +digits[0], C = +digits.slice(1, 3), F = +digits[3], S = +digits.slice(4, 9), O = +digits.slice(9, 14), E = +digits.slice(14, 19);
   Object.assign(info, { version: V, codec: C, contents: F, scoreOffset: S, playerOffset: O, length: E });
@@ -76,7 +75,8 @@ export async function validateCode(chunk, opts = {}) {
     if (E < digits.length) finding(errors, '2', 'trailing-digits', `${digits.length - E} digits after the payload length E; they change nothing but the scan`);
     const toBytes = n => +(n * Math.log2(10) / 8).toFixed(1);
     info.settingsBytes = toBytes(S - HEADER_DIGITS); info.scoreBytes = toBytes(O - S); info.playerBytes = toBytes(E - O);
-    if (info.playerBytes > CEILING.player) finding(errors, '2a', 'player-ceiling', `player stream takes ${info.playerBytes} bytes; the ceiling is ${CEILING.player}`);
+    info.pageBytes = +(head.length + info.playerBytes).toFixed(1);
+    if (info.pageBytes > CEILING.page) finding(errors, '2a', 'page-ceiling', `head and player stream take ${info.pageBytes} bytes; the ceiling is ${CEILING.page}`);
   }
   // canonical loader (3.2)
   const n = /z\+\+%3C(\d+)/i.exec(loader);

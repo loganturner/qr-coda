@@ -58,14 +58,14 @@ bits = 20 + 8 x head_bytes + 18 + floor(digits / 3) x 10 + (0, 4 or 7 for 0, 1 o
 
 | Part | Ceiling | Measured on Katamari, the worst case (2026-12-18) |
 |---|---|---|
-| Head (loader) | 650 bytes | 578 |
+| Head (loader) | 1,900 bytes for head and player stream together | 138 (two-stage loader, 2026-12-20; 578 before) |
 | Payload header | 19 digits | 63 bits |
 | Metadata block | 63 + 63 characters by construction | about 1 byte a character |
 | Codec settings | none; counted as song data with the score | 92 bytes with metadata |
-| Player stream | 1,250 bytes | 1,150 |
+| Player stream | (within the 1,900 above) | 1,607, including the loader it carries |
 | Score | everything else | about 1,125 bytes |
 
-The ceilings keep at least about 920 bytes for song data in the worst case. A loader or player over its ceiling needs a spec change.
+The head and the player stream share one ceiling, since how the page splits its own code between them is up to the encoder (3.2). The ceilings keep at least about 920 bytes for song data in the worst case. A page over its ceiling needs a spec change.
 
 ## 3. The page
 
