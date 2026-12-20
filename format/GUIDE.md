@@ -19,8 +19,8 @@ Use Web Audio when the loop point is after the start (most game music); the pack
 For cards without an applet (Logan, 2026-12-19):
 
 1. The title as a heading, with the artist and deck/card number below it.
-2. Element output: the browser's native audio controls, added when rendering finishes. Their play button supplies the tap that browsers require, so render on load and show short status text ("rendering") until then.
-3. Web Audio output: the same heading and one play/pause button.
+2. Element output: the browser's native audio controls, added when rendering finishes. Their play button supplies the tap that browsers require, so render on load and show a short status until then (the toolkit uses an hourglass, written as the `\u231b` escape, which costs fewer bytes than a word).
+3. Web Audio output: the same heading and one play/pause button. Set `navigator.audioSession.type = 'playback'` where it exists, so iOS plays with the silent switch on; the element plays through it already, so element pages can skip that line.
 4. A `width=device-width` viewport meta tag, written from the player (inside the compressed player costs less than the uncompressed head). Don't use CSS `zoom`: on iOS it clips the native audio controls.
 
 That is the plain default. With spare bytes, see below.
