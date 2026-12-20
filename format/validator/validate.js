@@ -133,14 +133,18 @@ function decodeChecks(digits, playerLength, errors, warnings, info) {
   return r;
 }
 
-// Run the card's own player (through opts.runPlayer, which returns its rendered Float32Array) and require the
-// reference render bit for bit (SPEC 3.3).
+// Load the page with no input (opts.runPlayer returns every AudioBuffer it created) and require one of them to
+// equal the reference render bit for bit: plain play (SPEC 3.3).
 function pcmCheck(song, runPlayer, errors, info) {
-  let page;
-  try { page = runPlayer(song.digits); } catch (e) { finding(errors, '3.3', 'player-run', `player did not render: ${e.message}`); return; }
-  const ref = render(song.settings, song.score);
-  if (!page || page.length !== ref.length) { finding(errors, '3.3', 'pcm-length', `player renders ${page ? page.length : 0} samples; the song has ${ref.length}`); return; }
-  for (let i = 0; i < ref.length; i++) if (!Object.is(page[i], ref[i])) { finding(errors, '3.3', 'pcm', `player sample ${i} is ${page[i]}; the reference render gives ${ref[i]}`); return; }
+  let bufs;
+  try { bufs = runPlayer(song.digits); } catch (e) { finding(errors, '3.3', 'player-run', `page did not load: ${e.message}`); return; }
+  const ref = render(song.settings, song.score), same = b => b.length === ref.length && ref.every((x, i) => Object.is(x, b[i]));
+  if (!bufs || !bufs.some(same)) {
+    const near = (bufs || []).find(b => b.length === ref.length), i = near ? ref.findIndex((x, k) => !Object.is(x, near[k])) : -1;
+    finding(errors, '3.3', 'plain-play', !bufs || !bufs.length ? 'the page renders no AudioBuffer on load, so it has no plain play'
+      : near ? `no buffer equals the reference render; sample ${i} is ${near[i]} instead of ${ref[i]}` : `no buffer has the song's length (${ref.length} samples)`);
+    return;
+  }
   info.pcm = 'matches reference';
 }
 

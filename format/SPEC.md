@@ -89,7 +89,7 @@ The head's loader is canonical: its text is fixed by this version except for the
 
 The player is printable ASCII, tailored to its song.
 
-- It MUST play exactly the codec's reference render of the decoded settings and score: the same binary32 samples, the same length and loop point. Validators that can run JavaScript check this by comparing PCM. A player whose sound differs from its settings is invalid, whatever it looks like.
+- **Plain play.** Whatever else the page does (a game, a video, a utility), it MUST offer plain play: on load, with no input, it renders the codec's reference render of the decoded settings and score (the same binary32 samples, length and loop point) into an `AudioBuffer`, and it gives the listener a visible control that plays that buffer unchanged. Pages MAY play other audio as well, such as a game adapting the music during play, but plain play must stay one tap away. Validators that can run JavaScript load the page with no input and require one of the buffers it creates to equal the reference render exactly. A page without such a buffer is invalid, whatever it looks like.
 - It MUST NOT use anything the page profile forbids.
 
 ### 3.4 Output
