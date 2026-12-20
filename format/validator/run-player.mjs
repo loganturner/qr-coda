@@ -4,7 +4,7 @@
 import vm from 'node:vm';
 
 export function makeRunner() {
-  return (loaderText, digits) => {
+  const run = (loaderText, digits, capture) => {
     const bufs = [], forbidden = new Set();
     class AudioBuffer { constructor(o) { this.a = new Float32Array(o.length); bufs.push(this.a); this.duration = o.length / 44100; } getChannelData() { return this.a; } }
     const stub = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : stub(), apply: () => stub(), construct: () => stub(), set: () => true });
@@ -16,7 +16,15 @@ export function makeRunner() {
     vm.createContext(ctx);
     vm.runInContext('Math.random=function(){F.add("Math.random");return .5};Date.now=function(){F.add("Date.now");return 0};performance={now(){F.add("performance.now");return 0}}', Object.assign(ctx, { F: forbidden }));
     delete ctx.F;
+    const evaluated = [];
+    // Capture run: wrap eval to record the code it runs. A wrapped eval is indirect (global scope), so this
+    // run is separate from the real one and may fail on pages that eval inside a function.
+    if (capture) vm.runInContext('eval=(function(e,c){return function(s){c.push(String(s));return e(s)}})(eval,C)', Object.assign(ctx, { C: evaluated }));
+    delete ctx.C;
     vm.runInContext('var F;' + loaderText, Object.assign(ctx, { F: forbidden }), { timeout: 120000 });
-    return { buffers: bufs, forbidden: [...forbidden] };
+    return { buffers: bufs, forbidden: [...forbidden], evaluated };
   };
+  const runner = (loaderText, digits) => run(loaderText, digits, false);
+  runner.evaluated = (loaderText, digits) => run(loaderText, digits, true).evaluated;
+  return runner;
 }

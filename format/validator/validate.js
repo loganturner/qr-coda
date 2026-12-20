@@ -118,8 +118,12 @@ function decodeChecks(digits, playerLength, errors, warnings, info) {
   for (const k of ['deck', 'card']) if (meta[k] > 999) finding(errors, '5', 'meta-range', `${k} number ${meta[k]} is over 999`);
   if (meta.title === undefined) finding(warnings, 'guide', 'no-title', 'no title: the lock screen and the default page will show none');
   if (s.roles.some(x => x > 4)) finding(warnings, 'B2', 'roles', 'channel role over 4; readers treat 5 to 7 as other');
-  // player (sections 3.4-3.6, 9a)
-  if (!player) return r;
+  if (player) playerChecks(player, meta, s, errors, warnings, info);
+  return r;
+}
+
+// Static checks on a player's text (SPEC 3.4, GUIDE). Names, not proven calls.
+function playerChecks(player, meta, s, errors, warnings, info) {
   info.playerChars = player.length;
   if (meta.title && !player.includes(JSON.stringify(meta.title).slice(1, -1))) finding(warnings, 'guide', 'player-title', 'player does not show or announce the settings title');
   for (const [re, what] of FORBIDDEN) { const m = re.exec(player); if (m) finding(errors, '3.4', 'forbidden', `player uses ${what}: ${JSON.stringify(m[0])}`); }
@@ -130,7 +134,6 @@ function decodeChecks(digits, playerLength, errors, warnings, info) {
   if (/setInt16/.test(player) && !/setInt16\([^;]*Math\.(max|min)/.test(player)) finding(errors, '3.4', 'clamp', 'samples reach setInt16 with no visible clamp to [-1, 1]; loud samples would wrap');
   if (/\bzoom\b/.test(player)) finding(warnings, 'guide', 'zoom', 'body zoom clips iOS native audio controls; use a width=device-width viewport meta');
   if (!/mediaSession/.test(player) && meta.title) finding(warnings, 'guide', 'media-session', 'player does not set Media Session metadata');
-  return r;
 }
 
 // Load the page with no input (opts.runPlayer) and report how its plain-play buffer compares with the reference
@@ -149,6 +152,13 @@ function pageCheck(song, loaderText, runPlayer, errors, warnings, info) {
   let run;
   try { run = runPlayer(loaderText, song.digits); } catch (e) { finding(errors, '3.3', 'page-load', `page did not load: ${e.message}`); return; }
   for (const f of run.forbidden) finding(errors, '3.1', 'forbidden', `page used ${f}`);
+  // A custom loader hides the player text. If the page reaches it through eval, scan what eval received.
+  if (info.playerChars === undefined && runPlayer.evaluated) {
+    let code = [];
+    try { code = runPlayer.evaluated(loaderText, song.digits); } catch (e) { /* the capture run changes eval's scope; skip */ }
+    if (code.length) { playerChecks(code.join('\n'), song.meta, song.settings, errors, warnings, info); info.playerText = 'from eval'; }
+    else info.playerText = 'not seen (no static checks)';
+  }
   if (!run.buffers.length) { finding(errors, '3.3', 'plain-play', 'the page renders no AudioBuffer on load, so it has no plain play'); return; }
   const ref = render(song.settings, song.score);
   const best = run.buffers.map(b => soundsLike(ref, b)).sort((x, y) => Math.abs(1 - x.lengthRatio) - Math.abs(1 - y.lengthRatio) || y.envelopeCorrelation - x.envelopeCorrelation)[0];

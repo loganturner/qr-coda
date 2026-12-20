@@ -33,6 +33,13 @@ test('a custom loader is allowed', async () => {
   assert.equal(r.ok, true, JSON.stringify(r.codes[0].errors)); assert.equal(r.codes[0].info.loader, 'custom');
 });
 
+test('a two-stage loader still gets the static player checks, from what eval ran', async () => {
+  const text = readFileSync(new URL('./fixtures/features-0.2-two-stage.uri', import.meta.url), 'utf8');
+  const r = await validate(text, { runPlayer: makeRunner() });
+  assert.equal(r.ok, true, JSON.stringify(r.codes[0].errors));
+  assert.equal(r.codes[0].info.loader, 'custom'); assert.equal(r.codes[0].info.playerText, 'from eval'); assert.equal(r.codes[0].info.output, 'webaudio');
+});
+
 test('a page that fetches is caught at load', async () => {
   const r = await validate(good.replace('M=%7B%7D;', 'fetch(1);M=%7B%7D;'), { runPlayer: makeRunner() });
   assert.ok(r.codes[0].errors.some(e => e.rule === 'forbidden'));
