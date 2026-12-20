@@ -18,10 +18,9 @@ test('a well-formed code passes', async () => {
   assert.match(c.info.cardId, /^[0-9a-f]{64}$/); assert.match(c.info.songId, /^[0-9a-f]{64}$/);
 });
 
-test('the player renders exactly the reference', async () => {
-  const n = +/z\+\+%3C(\d+)/.exec(good)[1];
-  const r = await validate(good, { runPlayer: makeRunner(n) });
-  assert.equal(r.ok, true, JSON.stringify(r.codes[0].errors)); assert.equal(r.codes[0].info.pcm, 'matches reference');
+test('the page has plain play that sounds like the reference', async () => {
+  const r = await validate(good, { runPlayer: makeRunner() });
+  assert.equal(r.ok, true, JSON.stringify(r.codes[0].errors)); assert.equal(r.codes[0].warnings.filter(w => w.rule.startsWith('sounds-like')).length, 0);
 });
 
 test('trailing digits past E are an error, and the card ID ignores them', async () => {
@@ -29,9 +28,14 @@ test('trailing digits past E are an error, and the card ID ignores them', async 
   assert.ok(b.codes[0].errors.some(e => e.rule === 'trailing-digits')); assert.equal(a.codes[0].info.cardId, b.codes[0].info.cardId);
 });
 
-test('a non-canonical loader is an error', async () => {
-  const r = await validate(good.replace('M=%7B%7D;', 'M=%7B%7D;;'));
-  assert.ok(r.codes[0].errors.some(e => e.rule === 'loader'));
+test('a custom loader is allowed', async () => {
+  const r = await validate(good.replace('M=%7B%7D;', 'M=%7B%7D;;'), { runPlayer: makeRunner() });
+  assert.equal(r.ok, true, JSON.stringify(r.codes[0].errors)); assert.equal(r.codes[0].info.loader, 'custom');
+});
+
+test('a page that fetches is caught at load', async () => {
+  const r = await validate(good.replace('M=%7B%7D;', 'fetch(1);M=%7B%7D;'), { runPlayer: makeRunner() });
+  assert.ok(r.codes[0].errors.some(e => e.rule === 'forbidden'));
 });
 
 test('bit formula matches the v40-L arithmetic', () => {
@@ -96,7 +100,6 @@ test('Unicode names round-trip', async () => {
 
 test('Bagatelle 0.2 fields: per-voice vibrato, programs per channel, drum keys', async () => {
   const u = readFileSync(new URL('./fixtures/features-0.2.uri', import.meta.url), 'utf8').trim();
-  const n = +/z\+\+%3C(\d+)/.exec(u)[1];
-  const r = await validate(u, { runPlayer: makeRunner(n) });
-  assert.equal(r.ok, true, JSON.stringify(r.codes[0].errors)); assert.equal(r.codes[0].info.pcm, 'matches reference');
+  const r = await validate(u, { runPlayer: makeRunner() });
+  assert.equal(r.ok, true, JSON.stringify(r.codes[0].errors)); assert.equal(r.codes[0].info.soundsLike, 'identical to reference');
 });

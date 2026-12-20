@@ -15,6 +15,8 @@ const report = await validate(text);   // { ok, spec, codes: [{ errors, warnings
 
 Every finding names the spec section it enforces. Input is text as pasted into a browser address bar; reading a QR image is out of scope (the site can use any QR decoder first).
 
-**Checks (package draft 0.7, Bagatelle 0.2):** reader normalization, prefix and canonical loader (SPEC 1, 3.2); 19-digit header, offsets, total length `E` and trailing digits (2); bit budget and player ceiling (2a); every stream decodes within Bagatelle's limits, and every range (BAGATELLE 2, 3, 5); metadata in NFC (SPEC 5); player rules: settings literals, forbidden APIs, output and loop rules, clamping (3.3, 3.4); card ID and song ID (7). In Node, `cli.mjs` also runs the card's player in a vm and requires its PCM to equal `ref/render.js` exactly (3.3); `--no-pcm` skips that.
+**Checks (package draft 0.7, Bagatelle 0.2):** reader normalization and prefix (SPEC 1); whether the loader is the reference one or the card's own (informative, 3.2); 19-digit header, offsets, total length `E` and trailing digits (2); bit budget and player ceiling (2a); every stream decodes within Bagatelle's limits, and every range (BAGATELLE 2, 3, 5); metadata in NFC (SPEC 5); when the player text can be read (reference loader), a static scan for forbidden APIs and the output, loop and clamping rules (3.3, 3.4); card ID and song ID (7).
+
+**Page check (Node, `cli.mjs`):** runs the card's own loader and player in a vm, with forbidden APIs trapped. Errors: the page uses a forbidden API at load, or renders no buffer (plain play, 3.3). The player only has to sound like the song, so the rendered buffer is compared with `ref/render.js` by length, envelope correlation and level, and differences are warnings (thresholds in GUIDE "Sounds like"). `--no-page` skips the page check.
 
 Run the tests from `format/`: `node --test validator/validate.test.js`. Fixtures are in `fixtures/` (CC0).

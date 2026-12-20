@@ -79,13 +79,14 @@ export async function validateCode(chunk, opts = {}) {
     if (info.playerBytes > CEILING.player) finding(errors, '2a', 'player-ceiling', `player stream takes ${info.playerBytes} bytes; the ceiling is ${CEILING.player}`);
   }
   // canonical loader (3.2)
-  const n = /z\+\+%3C(\d+)/i.exec(loader), playerLength = n ? +n[1] : 0;
-  if (!playerLength || PREFIX + loader + HEAD_END !== HEAD(playerLength)) finding(errors, '3.2', 'loader', 'the head is not the canonical loader');
+  const n = /z\+\+%3C(\d+)/i.exec(loader);
+  const canonical = !!n && PREFIX + loader + HEAD_END === HEAD(+n[1]), playerLength = canonical ? +n[1] : 0;
+  info.loader = canonical ? 'reference' : 'custom';   // 3.2: the loader is the page's own business
   info.cardId = await sha256Hex(digits.slice(0, Math.min(E || digits.length, digits.length)));
   if (!errors.length && C === 1) {
     const song = decodeChecks(digits.slice(0, E), playerLength, errors, warnings, info);
     if (song) info.songId = await sha256Hex(songText(song.settings, song.score));
-    if (song && song.player && opts.runPlayer) pcmCheck(song, opts.runPlayer, errors, info);
+    if (song && opts.runPlayer) { let lt = loader; try { lt = decodeURIComponent(loader); } catch (e) { /* reported above */ } pageCheck(song, lt, opts.runPlayer, errors, warnings, info); }
   }
   return { errors, warnings, info };
 }
@@ -120,7 +121,6 @@ function decodeChecks(digits, playerLength, errors, warnings, info) {
   // player (sections 3.4-3.6, 9a)
   if (!player) return r;
   info.playerChars = player.length;
-  if (!player.includes(`q<${s.C}`) || !player.includes(`t<${s.T}`)) finding(errors, '3.3', 'player-settings', `player literals disagree with the settings stream (C=${s.C}, T=${s.T})`);
   if (meta.title && !player.includes(JSON.stringify(meta.title).slice(1, -1))) finding(warnings, 'guide', 'player-title', 'player does not show or announce the settings title');
   for (const [re, what] of FORBIDDEN) { const m = re.exec(player); if (m) finding(errors, '3.4', 'forbidden', `player uses ${what}: ${JSON.stringify(m[0])}`); }
   const element = /new Audio\b|createObjectURL/.test(player), midLoop = s.loop[0] && s.loop[1] > 0;
@@ -133,19 +133,29 @@ function decodeChecks(digits, playerLength, errors, warnings, info) {
   return r;
 }
 
-// Load the page with no input (opts.runPlayer returns every AudioBuffer it created) and require one of them to
-// equal the reference render bit for bit: plain play (SPEC 3.3).
-function pcmCheck(song, runPlayer, errors, info) {
-  let bufs;
-  try { bufs = runPlayer(song.digits); } catch (e) { finding(errors, '3.3', 'player-run', `page did not load: ${e.message}`); return; }
-  const ref = render(song.settings, song.score), same = b => b.length === ref.length && ref.every((x, i) => Object.is(x, b[i]));
-  if (!bufs || !bufs.some(same)) {
-    const near = (bufs || []).find(b => b.length === ref.length), i = near ? ref.findIndex((x, k) => !Object.is(x, near[k])) : -1;
-    finding(errors, '3.3', 'plain-play', !bufs || !bufs.length ? 'the page renders no AudioBuffer on load, so it has no plain play'
-      : near ? `no buffer equals the reference render; sample ${i} is ${near[i]} instead of ${ref[i]}` : `no buffer has the song's length (${ref.length} samples)`);
-    return;
-  }
-  info.pcm = 'matches reference';
+// Load the page with no input (opts.runPlayer) and report how its plain-play buffer compares with the reference
+// render (SPEC 3.3). "Sounds like" is a listening standard; these measures only flag likely problems (GUIDE.md).
+export function soundsLike(ref, b) {
+  const F = 2048, env = x => { const e = []; for (let i = 0; i < x.length; i += F) { let s = 0; for (let k = i; k < Math.min(i + F, x.length); k++) s += x[k] * x[k]; e.push(Math.sqrt(s / F)); } return e; };
+  const a = env(ref), c = env(b), n = Math.min(a.length, c.length);
+  let ma = 0, mc = 0; for (let i = 0; i < n; i++) { ma += a[i]; mc += c[i]; } ma /= n; mc /= n;
+  let sab = 0, saa = 0, scc = 0; for (let i = 0; i < n; i++) { sab += (a[i] - ma) * (c[i] - mc); saa += (a[i] - ma) ** 2; scc += (c[i] - mc) ** 2; }
+  const rms = x => Math.sqrt(x.reduce((t, v) => t + v * v, 0) / x.length);
+  let exact = b.length === ref.length; if (exact) for (let i = 0; i < ref.length; i++) if (!Object.is(ref[i], b[i])) { exact = false; break; }
+  return { exact, lengthRatio: b.length / ref.length, envelopeCorrelation: saa && scc ? sab / Math.sqrt(saa * scc) : (saa === scc ? 1 : 0), levelDb: 20 * Math.log10((rms(b) || 1e-12) / (rms(ref) || 1e-12)) };
+}
+
+function pageCheck(song, loaderText, runPlayer, errors, warnings, info) {
+  let run;
+  try { run = runPlayer(loaderText, song.digits); } catch (e) { finding(errors, '3.3', 'page-load', `page did not load: ${e.message}`); return; }
+  for (const f of run.forbidden) finding(errors, '3.1', 'forbidden', `page used ${f}`);
+  if (!run.buffers.length) { finding(errors, '3.3', 'plain-play', 'the page renders no AudioBuffer on load, so it has no plain play'); return; }
+  const ref = render(song.settings, song.score);
+  const best = run.buffers.map(b => soundsLike(ref, b)).sort((x, y) => Math.abs(1 - x.lengthRatio) - Math.abs(1 - y.lengthRatio) || y.envelopeCorrelation - x.envelopeCorrelation)[0];
+  info.soundsLike = best.exact ? 'identical to reference' : `envelope r=${best.envelopeCorrelation.toFixed(3)}, level ${best.levelDb.toFixed(1)} dB, length x${best.lengthRatio.toFixed(4)}`;
+  if (Math.abs(best.lengthRatio - 1) > 0.005) finding(warnings, '3.3', 'sounds-like-length', `plain-play buffer is ${(best.lengthRatio * 100).toFixed(1)}% of the song's length`);
+  if (best.envelopeCorrelation < 0.9) finding(warnings, '3.3', 'sounds-like-envelope', `loudness envelope correlates ${best.envelopeCorrelation.toFixed(3)} with the reference render; listen to check`);
+  if (Math.abs(best.levelDb) > 3) finding(warnings, '3.3', 'sounds-like-level', `plain play is ${best.levelDb.toFixed(1)} dB from the reference render's level`);
 }
 
 // Validate any text: one code, or several pasted together.

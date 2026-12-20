@@ -82,7 +82,11 @@ The package's bit coder rules apply (binary64, no FMA, `log` and `exp` within 1 
 
 - Refuse or shrink a song that breaks a range or limit.
 - Keep the 1e-7 coding margin.
-- Write the tailored player with exact literals (for example `217108/256` rather than a rounded decimal), so it renders exactly what the settings say.
+
+
+## 7a. Who conforms
+
+A Bagatelle decoder (an app, a jukebox, the site, a hardware player) conforms when it decodes every valid card's settings and score exactly and rejects invalid ones as section 5 says. A Bagatelle renderer conforms when it reproduces `render.js`, exactly on the same math library and within the vectors' tolerance elsewhere. The JavaScript player inside a card's page is neither: it only has to sound like the song (package spec 3.3).
 
 ## 8. Changes
 

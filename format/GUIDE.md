@@ -31,6 +31,16 @@ That is the plain default. With spare bytes, see below.
 - **Then be creative with the page.** If a card has bytes left over, give it a page UI that complements the song: a visualizer, animated art, lyrics, liner notes, a toy. The player may carry this itself, or it may go in an applet; either way it must not change the sound (SPEC 3.3).
 - **A card doesn't have to be "a song".** A package that meets the spec can be a video, a game, a utility, anything. It can show the QR Coda brand, and every supported player plays it as music from its settings and score streams, whatever the page does. The page itself must still offer plain play (SPEC 3.3): render the song unchanged on load and keep a visible control that plays it. A game can then remix or adapt the music during play from the same data, and the validator checks the plain render.
 
+## Sounds like (Logan, 2026-12-20)
+
+A card's player only has to sound like its song (SPEC 3.3), so it may round literals, use cheaper math, or drop steps nobody can hear. The validator compares the page's buffer with `ref/render.js` and warns, without failing the card, when:
+
+- the length differs by more than 0.5 %;
+- the envelope correlation (Pearson, RMS over 2,048-sample frames) is under 0.9;
+- the overall level differs by more than 3 dB.
+
+These numbers are a starting point, to be refined by listening. Pass them and still listen: a wrong pitch or a missing voice can hide inside a good envelope. Players outside the page (apps, hardware) are held to Bagatelle's renderer rules instead.
+
 ## Lock screen and Control Center on iOS (measured 2026-12-19)
 
 Probe pages and Logan's results are in `tests/media-session/`.

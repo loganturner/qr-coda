@@ -22,7 +22,7 @@ This spec starts from **a text string pasted into a browser's address bar** and 
 data:text/html,%3Cbody/onload='LOADER'id=N%3EDIGITS
 ```
 
-- `LOADER`: the canonical loader of section 3.2, percent-encoded. Every character outside `A-Z a-z 0-9 - . _ ~ : / ? @ ! $ & ( ) * + , ; = '` is written as `%XX`. It never contains `'`.
+- `LOADER`: the page's loader (section 3.2), percent-encoded. Every character outside `A-Z a-z 0-9 - . _ ~ : / ? @ ! $ & ( ) * + , ; = '` is written as `%XX`. It never contains `'`.
 - `DIGITS`: the payload, one run of `0` to `9` (section 2).
 - Writers produce printable ASCII with no spaces, uppercase hex escapes and exactly the prefix and end marker below.
 
@@ -58,7 +58,7 @@ bits = 20 + 8 x head_bytes + 18 + floor(digits / 3) x 10 + (0, 4 or 7 for 0, 1 o
 
 | Part | Ceiling | Measured on Katamari, the worst case (2026-12-18) |
 |---|---|---|
-| Head (canonical loader) | 650 bytes | 578 |
+| Head (loader) | 650 bytes | 578 |
 | Payload header | 19 digits | 63 bits |
 | Metadata block | 63 + 63 characters by construction | about 1 byte a character |
 | Codec settings | none; counted as song data with the score | 92 bytes with metadata |
@@ -83,13 +83,13 @@ The page profile is what the page's JavaScript may use. It is not recorded in th
 
 ### 3.2 Loader
 
-The head's loader is canonical: its text is fixed by this version except for the player length `n`, and validators require a byte-for-byte match. It reads `O` from the header, decodes `n` characters of player text from the player stream with the bit coder (7 bits a character, order-3 contexts, as in `ref/decode.js` `readPlayer`), and runs it. The canonical text is in `ref/loader.js`.
+The loader is the page's own code: it reads the payload from the element `N` and starts the player. Its text, and how the player stream is coded, are up to the encoder; readers never depend on either. `ref/loader.js` is the loader today's encoder uses.
 
 ### 3.3 Player
 
-The player is printable ASCII, tailored to its song.
+The player is the page's code, tailored to its song. It is not a Bagatelle player in any conformance sense (Logan, 2026-12-20): it only has to sound like the song. It MUST decode the settings and score streams it uses exactly, since they are the song's data, but its synth MAY take any shortcut that keeps the music sounding the same.
 
-- **Plain play.** Whatever else the page does (a game, a video, a utility), it MUST offer plain play: on load, with no input, it renders the codec's reference render of the decoded settings and score (the same binary32 samples, length and loop point) into an `AudioBuffer`, and it gives the listener a visible control that plays that buffer unchanged. Pages MAY play other audio as well, such as a game adapting the music during play, but plain play must stay one tap away. Validators that can run JavaScript load the page with no input and require one of the buffers it creates to equal the reference render exactly. A page without such a buffer is invalid, whatever it looks like.
+- **Plain play.** Whatever else the page does (a game, a video, a utility), it MUST offer plain play: on load, with no input, it renders the song into an `AudioBuffer` that sounds like the codec's reference render of the decoded settings and score, with the same length and loop point, and it gives the listener a visible control that plays that buffer unchanged. Pages MAY play other audio as well, such as a game adapting the music during play, but plain play must stay one tap away. "Sounds like" is a listening standard, to be refined over time; validators that can run JavaScript load the page with no input, report how close its buffers come to the reference render (`GUIDE.md` has the current measures), and fail a page that renders no buffer at all.
 - It MUST NOT use anything the page profile forbids.
 
 ### 3.4 Output
@@ -147,8 +147,8 @@ A player given any text, such as codes pasted one after another into a note, MUS
 
 ## 9. Conformance
 
-- `validator/`: checks a text against this spec and the codec's document, including decoding every stream within the codec's limits, the canonical loader, and (in Node) the player's PCM against the reference render.
-- `ref/`: reference decoder (`decode.js`), renderer (`render.js`) and loader (`loader.js`). Normative where these documents say so.
+- `validator/`: checks a text against this spec and the codec's document, including decoding the song streams within the codec's limits and, in Node, loading the page to report how its plain-play buffer compares with the reference render.
+- `ref/`: reference decoder (`decode.js`) and renderer (`render.js`), normative where these documents say so; `loader.js`, the loader today's encoder uses (informative).
 - `vectors/` (to come before 1.0): free cards with their card IDs, song IDs and PCM hashes, including cards at each codec limit and cards that MUST be rejected.
 
 ## Open items

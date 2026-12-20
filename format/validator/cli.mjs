@@ -3,12 +3,11 @@
 import { readFileSync } from 'node:fs';
 import { validate } from './validate.js';
 import { makeRunner } from './run-player.mjs';
-const inputs = process.argv.slice(2).filter(a => a !== '--no-pcm');
+const inputs = process.argv.slice(2).filter(a => a !== '--no-page');
 const texts = inputs.length ? inputs.map(f => [f, readFileSync(f, 'utf8')]) : [['stdin', readFileSync(0, 'utf8')]];
 let bad = false;
 for (const [name, text] of texts) {
-  const n = /z\+\+%3C(\d+)/i.exec(text);
-  const r = await validate(text, process.argv.includes('--no-pcm') || !n ? {} : { runPlayer: makeRunner(+n[1]) }); bad ||= !r.ok;
+  const r = await validate(text, process.argv.includes('--no-page') ? {} : { runPlayer: makeRunner() }); bad ||= !r.ok;
   console.log(`${name}: ${r.ok ? 'OK' : 'FAIL'} (${r.codes.length} code${r.codes.length == 1 ? '' : 's'}, spec draft ${r.spec})`);
   for (const e of r.errors) console.log(`  error  [§${e.section} ${e.rule}] ${e.message}`);
   r.codes.forEach((c, i) => {
