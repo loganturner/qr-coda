@@ -25,9 +25,9 @@ the stream that missed: gain one step lower (settings), channel order rotated (s
 
 The encoder also enforces what Bagatelle requires of a card. It checks every range in section 2 and
 refuses a song outside them. It counts decoder contexts and binary decisions against the section 5 caps;
-the shared core treats a song over a cap as not fitting, so the note search drops more notes. It writes
-the player's literals exactly (`String(x)`, no rounding), so the page renders the same binary32 samples
-as `format/ref/render.js`. Metadata is NFC Unicode; the player text stays ASCII with `\u` escapes.
+the shared core treats a song over a cap as not fitting, so the note search drops more notes. The page only has to sound like
+the song (SPEC 3.3), so the player rounds tuning to 7 digits and gain to 3, and makes drum noise with a short LCG; its
+PCM is close to `format/ref/render.js` but not identical. The settings and score streams stay exact. Metadata is NFC Unicode; the player text stays ASCII with `\u` escapes.
 `--no-range-check` skips the range check, only for building must-reject test vectors.
 
 Bagatelle 0.2 settings: a voice's optional 5th value is its vibrato depth digit (×0.055 semitones,
