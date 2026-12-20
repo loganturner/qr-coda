@@ -60,9 +60,16 @@ function makePlayer(J) {
 
 
 // ---- loader: plain JS in the URI head. Reads the player-stream offset from the header, decodes the player text, runs it.
-const LOADER = n => (`M={};s="";v=z=0;r=1;D=N.innerText;p=+D.slice(9,14);B=(c,j,u)=>{d=0;c=c.map((a,i)=>(a=M[[i,j,a]]??={p:.5,n:0},i=M[[i,u,a.n]]??={p:${P.w0}},d+=(x=Math.log(a.p/(1-a.p)))*i.p,[a,i,x]));` +
+// Two stages (SPEC 3.2 leaves the loader to the page): a short STUB in the URI head decodes INNER, the rest of the
+// loader, from the player stream's first digits (2 digits a character, code - 32), which costs 6.6 bits a character
+// instead of 8 plus percent escapes. INNER then decodes the player text from the digits after it.
+const INNER0 = n => (`M={};s="";v=z=0;r=1;B=(c,j,u)=>{d=0;c=c.map((a,i)=>(a=M[[i,j,a]]??={p:.5,n:0},i=M[[i,u,a.n]]??={p:${P.w0}},d+=(x=Math.log(a.p/(1-a.p)))*i.p,[a,i,x]));` +
  `for(;r<1e5;r*=10)v=v*10+ +D[p++];h=1/(1+Math.exp(-d));k=~~((r-2)*h)+1;b=v<k;b?r=k:(v-=k,r-=k);for([a,i,x]of c)i.p+=(b-h)*x*${P.lr},a.p+=(b*${+(1 - 2 * P.eps).toFixed(4)}+${P.eps}-a.p)/(a.n+${P.ad}),a.n+=a.n<${P.lim};return b};` +
  `for(;z++<${n};s+=String.fromCharCode(j-128))for(j=1;j<128;)j+=j+B([1,2,3,0].map(i=>i&&s.slice(-i)),j);eval(s)`).replace(/0\./g, '.');
+const INNER = n => { const t = INNER0(n); let k = 0; while (k != 2 * (`p+=${k};` + t).length) k = 2 * (`p+=${k};` + t).length; return `p+=${k};` + t };
+const STUB = n => `D=N.innerText;p=+D.slice(9,14);eval(D.substr(p,${INNER(n).length * 2}).replace(/../g,x=>String.fromCharCode(+x+32)))`;
+const innerDigits = n => [...INNER(n)].map(c => { const v = c.charCodeAt(0) - 32; if (v < 0 || v > 99) throw Error('loader character out of range'); return String(v).padStart(2, '0') }).join('');
+const LOADER = n => STUB(n);     // the head's script
 const esc = t => t.replace(/[^A-Za-z0-9\-._~:\/?@!$&()*+,;=']/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
 const HEAD = n => "data:text/html,%3Cbody/onload='" + esc(LOADER(n)) + "'id=N%3E";     // n = player text length
 
@@ -178,7 +185,7 @@ function encode1(J0, tw) {
   // player stream: 7 bits a character, order-3 contexts
   const ct = new Coder(); let s = '';
   for (const ch of pl.text) { const y = ch.charCodeAt(0); for (let j = 1, i = 6; i >= 0; i--) { const b = y >> i & 1; ct.E([1, 2, 3, 0].map(i => i && s.slice(-i)), j, undefined, b); j = j * 2 + b } s += ch }
-  const player = ct.finish();
+  const player = ct.finish(); player.digits = innerDigits(pl.text.length) + player.digits; player.bits += innerDigits(pl.text.length).length * Math.log2(10);
   // SPEC 9a: decoder state and work caps, so a small device can decode any card
   const CAP = 1048576, entries = {settings: set.entries, score: score.entries, player: player.entries}, decisions = set.decisions + score.decisions + player.decisions;
   const over_cap = [...Object.entries(entries).filter(([, n]) => n > CAP).map(([k, n]) => `${k} stream needs ${n} decoder contexts`), ...(decisions > CAP ? [`payload needs ${decisions} binary decisions`] : [])]
@@ -194,7 +201,9 @@ function encode1(J0, tw) {
 // own B, then compare everything with the input
 function verify(D, J, pl, fl) {
   const env = stubs(); env.N.innerText = D; const ctx = scoped(env);
-  const text = new Function('c_', 'with(c_){' + LOADER(pl.text.length).replace('eval(s)', 'return s') + '}')(ctx);
+  const inner = new Function('c_', 'with(c_){' + STUB(pl.text.length).replace(/^(.*)eval\((.*)\)$/, '$1return $2') + '}')(ctx);
+  if (inner !== INNER(pl.text.length)) return false;
+  const text = new Function('c_', 'with(c_){' + inner.replace('eval(s)', 'return s') + '}')(ctx);
   if (text !== pl.text) return false;
   new Function('c_', 'with(c_){' + pl.head + '}')(ctx);
   if (!(env.S.length == J.C && env.S.every((a, q) => a.every((v, t) => v === J.score[q][t])))) return false;
